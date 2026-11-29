@@ -72,7 +72,7 @@ namespace CryptoExchange.Net.Trackers.UserData
         {
             _logger = logger;
 
-            SymbolTracker = new UserDataSymbolTracker(logger, config);
+            SymbolTracker = new UserDataSymbolTracker(logger, config, RequestSymbolsAsync);
             Exchange = exchange;
             UserIdentifier = userIdentifier;
         }
@@ -117,6 +117,11 @@ namespace CryptoExchange.Net.Trackers.UserData
         /// Implementation specific start logic
         /// </summary>
         protected abstract Task<CallResult> DoStartAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Request the symbols of the exchange, used to resolve updates for symbols which weren't known when the tracker started
+        /// </summary>
+        protected virtual Task<SharedSpotSymbol[]?> RequestSymbolsAsync(CancellationToken ct) => Task.FromResult<SharedSpotSymbol[]?>(null);
 
         /// <summary>
         /// Stop the data tracker
