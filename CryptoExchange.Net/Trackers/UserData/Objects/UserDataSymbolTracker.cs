@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace CryptoExchange.Net.Trackers.UserData.Objects
 {
@@ -16,15 +18,65 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
         private readonly List<SharedSymbol> _trackedSymbols;
         private readonly bool _onlyTrackProvidedSymbols;
         private readonly object _symbolLock = new object();
+        private readonly Func<CancellationToken, Task<SharedSpotSymbol[]?>>? _requestSymbols;
+        private readonly SemaphoreSlim _requestSymbolsLock = new SemaphoreSlim(1, 1);
+        private readonly TimeSpan _requestSymbolsInterval = TimeSpan.FromMinutes(1);
+        private Dictionary<string, SharedSymbol> _requestedSymbols = new Dictionary<string, SharedSymbol>();
+        private DateTime? _lastSymbolsRequest;
 
         /// <summary>
         /// ctor
         /// </summary>
-        public UserDataSymbolTracker(ILogger logger, UserDataTrackerConfig config)
+        public UserDataSymbolTracker(ILogger logger, UserDataTrackerConfig config) : this(logger, config, null)
+        {
+        }
+
+        /// <summary>
+        /// ctor
+        /// </summary>
+        public UserDataSymbolTracker(ILogger logger, UserDataTrackerConfig config, Func<CancellationToken, Task<SharedSpotSymbol[]?>>? requestSymbols)
         {
             _logger = logger;
             _trackedSymbols = config.TrackedSymbols?.ToList() ?? [];
             _onlyTrackProvidedSymbols = config.OnlyTrackProvidedSymbols;
+            _requestSymbols = requestSymbols;
+        }
+
+        /// <summary>
+        /// Get the SharedSymbol for a symbol name which wasn't known when the update was parsed, for example a symbol listed after the tracker started.
+        /// The symbols are requested again at most once per minute.
+        /// </summary>
+        internal async Task<SharedSymbol?> GetSymbolAsync(string symbolName, CancellationToken ct)
+        {
+            if (_requestSymbols == null)
+                return null;
+
+            await _requestSymbolsLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (_requestedSymbols.TryGetValue(symbolName, out var symbol))
+                    return symbol;
+
+                if (_lastSymbolsRequest != null && DateTime.UtcNow - _lastSymbolsRequest < _requestSymbolsInterval)
+                    return null;
+
+                _lastSymbolsRequest = DateTime.UtcNow;
+                _logger.LogDebug("Requesting symbols to resolve unknown symbol {Symbol}", symbolName);
+                var symbols = await _requestSymbols(ct).ConfigureAwait(false);
+                if (symbols == null)
+                    return null;
+
+                var requestedSymbols = new Dictionary<string, SharedSymbol>();
+                foreach (var item in symbols)
+                    requestedSymbols[item.Name] = item.SharedSymbol;
+
+                _requestedSymbols = requestedSymbols;
+                return _requestedSymbols.TryGetValue(symbolName, out symbol) ? symbol : null;
+            }
+            finally
+            {
+                _requestSymbolsLock.Release();
+            }
         }
 
         /// <summary>
