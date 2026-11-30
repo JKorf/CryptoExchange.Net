@@ -22,7 +22,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         private readonly ExchangeParameters? _exchangeParameters;
         private readonly bool _requiresSymbolParameterOpenOrders;
         private readonly bool _timeFilterSupportedClosedOrders;
-        private readonly Dictionary<string, int> _openOrderNotReturnedTimes = new();
+        private readonly Dictionary<string, int> _openOrderNotReturnedTimes = new(StringComparer.InvariantCultureIgnoreCase);
         private readonly TimeSpan _pollOverlapPeriod = TimeSpan.FromSeconds(3);
 
         private bool _openOrderWarningDone = false;
@@ -133,7 +133,8 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         }
 
         /// <inheritdoc />
-        protected override string GetKey(SharedFuturesOrder item) => item.OrderId;
+        protected override string GetKey(SharedFuturesOrder item) =>
+            item.SharedSymbol == null ? item.OrderId : item.SharedSymbol.BaseAsset + item.SharedSymbol.QuoteAsset + item.OrderId;
         /// <inheritdoc />
         protected override TimeSpan GetAge(DateTime time, SharedFuturesOrder item) => item.Status == SharedOrderStatus.Open ? TimeSpan.Zero : time - (item.UpdateTime ?? item.CreateTime ?? time);
         /// <inheritdoc />
@@ -273,15 +274,17 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
             // Keep track of the orders no longer returned in the open list
             // Order should be set to canceled state when it's no longer returned in the open list
             // but also is not returned in the closed list
+            var openOrderKeys = new HashSet<string>(openOrders.Select(GetKey), StringComparer.InvariantCultureIgnoreCase);
             foreach (var order in Values.Where(x => x.Status == SharedOrderStatus.Open))
             {
-                if (openOrders.Any(x => x.OrderId == order.OrderId))
+                var key = GetKey(order);
+                if (openOrderKeys.Contains(key))
                     continue;
 
-                if (!_openOrderNotReturnedTimes.ContainsKey(order.OrderId))
-                    _openOrderNotReturnedTimes[order.OrderId] = 0;
+                if (!_openOrderNotReturnedTimes.ContainsKey(key))
+                    _openOrderNotReturnedTimes[key] = 0;
 
-                _openOrderNotReturnedTimes[order.OrderId] += 1;
+                _openOrderNotReturnedTimes[key] += 1;
             }
 
             var updatedPollTime = DateTime.UtcNow;
@@ -304,7 +307,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                     }
                     else
                     {
-                        await ProcessOrders(symbol, openOrders, closedOrdersResult.Data).ConfigureAwait(false);
+                        await ProcessOrders(symbol, openOrderKeys, closedOrdersResult.Data).ConfigureAwait(false);
                     }
                 }
                 else
@@ -341,7 +344,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                         return symbolError;
 
                     if (!symbolError)
-                        await ProcessOrders(symbol, openOrders, closedOrders.ToArray()).ConfigureAwait(false);
+                        await ProcessOrders(symbol, openOrderKeys, closedOrders.ToArray()).ConfigureAwait(false);
                 }
 
                 anyError = anyError || symbolError;
@@ -358,15 +361,16 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
             return anyError;
         }
 
-        private async Task ProcessOrders(SharedSymbol symbol, List<SharedFuturesOrder> openOrders, SharedFuturesOrder[] closedOrdersResult)
+        private async Task ProcessOrders(SharedSymbol symbol, HashSet<string> openOrderKeys, SharedFuturesOrder[] closedOrdersResult)
         {
             // Filter orders to only include where close time is after the start time
             var relevantOrders = closedOrdersResult!.Where(x =>
                 (x.UpdateTime != null && x.UpdateTime >= _startTime) // Updated after the tracker start time
                 || (x.CreateTime != null && x.CreateTime >= _startTime) // Created after the tracker start time
                 || (x.CreateTime == null && x.UpdateTime == null) // Unknown time
-                || (Values.Any(e => e.OrderId == x.OrderId && x.Status == SharedOrderStatus.Open)) // Or we're currently tracking this open order
+                || (_store.ContainsKey(GetKey(x)) && x.Status == SharedOrderStatus.Open) // Or we're currently tracking this open order
             ).ToArray();
+            var relevantOrderKeys = new HashSet<string>(relevantOrders.Select(GetKey), StringComparer.InvariantCultureIgnoreCase);
 
             // Check for orders which are no longer returned in either open/closed and assume they're canceled without fill
             var openOrdersNotReturned = Values.Where(x =>
@@ -375,11 +379,11 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                 // With no filled value
                 && x.QuantityFilled?.IsZero == true
                 // Not returned in open orders
-                && !openOrders.Any(r => r.OrderId == x.OrderId)
+                && !openOrderKeys.Contains(GetKey(x))
                 // Not returned in closed orders
-                && !relevantOrders.Any(r => r.OrderId == x.OrderId)
+                && !relevantOrderKeys.Contains(GetKey(x))
                 // Open order has not been returned in the open list at least 2 times
-                && (_openOrderNotReturnedTimes.TryGetValue(x.OrderId, out var notReturnedTimes) ? notReturnedTimes >= 2 : false)
+                && (_openOrderNotReturnedTimes.TryGetValue(GetKey(x), out var notReturnedTimes) ? notReturnedTimes >= 2 : false)
                 ).ToList();
 
             var additionalUpdates = new List<SharedFuturesOrder>();
