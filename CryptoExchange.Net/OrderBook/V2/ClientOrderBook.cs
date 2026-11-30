@@ -533,7 +533,7 @@ namespace CryptoExchange.Net.OrderBook.V2
                     if (_incrementalApi.SubscribeIncrementalOrderBookOptions.UpdateType == SharedOrderBookSubscriptionType.OnlyIncremental)
                     {
                         // Only incremental, request REST snapshot
-                        // Wait up to 250ms until the first update has been received
+                        // Wait until the first update has been received
                         await WaitUntilFirstUpdateBufferedAsync(_config.MinFirstBufferedUpdateWait, _config.MaxFirstBufferedUpdateWait, ct).ConfigureAwait(false);
 
                         var snapshot = await _restSnapshotApi!.GetOrderBookAsync(

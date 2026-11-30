@@ -34,22 +34,45 @@ namespace CryptoExchange.Net.SharedApis
         public int? MaxLimit { get; set; }
 
         /// <summary>
+        /// Whether the API supports requesting the full order book
+        /// </summary>
+        public bool SupportsFull { get; set; }
+
+        /// <summary>
         /// ctor
         /// </summary>
-        public GetOrderBookOptions(string exchange, int minLimit, int maxLimit, bool authenticated) 
-            : base(exchange, authenticated, nameof(IGetOrderBookRest.GetOrderBookAsync), _defaultParameterRules)
+        public GetOrderBookOptions(string exchange, int minLimit, int maxLimit, bool authenticated)
+            : this(exchange, false, minLimit, maxLimit, authenticated)
         {
-            MinLimit = minLimit;
-            MaxLimit = maxLimit;
         }
 
         /// <summary>
         /// ctor
         /// </summary>
-        public GetOrderBookOptions(string exchange, int[] supportedLimits, bool authenticated) 
+        public GetOrderBookOptions(string exchange, bool supportsFull, int minLimit, int maxLimit, bool authenticated) 
+            : base(exchange, authenticated, nameof(IGetOrderBookRest.GetOrderBookAsync), _defaultParameterRules)
+        {
+            MinLimit = minLimit;
+            MaxLimit = maxLimit;
+            SupportsFull = supportsFull;
+        }
+
+        /// <summary>
+        /// ctor
+        /// </summary>
+        public GetOrderBookOptions(string exchange, int[] supportedLimits, bool authenticated)
+            : this(exchange, false, supportedLimits, authenticated)
+        {
+        }
+
+        /// <summary>
+        /// ctor
+        /// </summary>
+        public GetOrderBookOptions(string exchange, bool supportsFull, int[] supportedLimits, bool authenticated) 
             : base(exchange, authenticated, nameof(IGetOrderBookRest.GetOrderBookAsync), _defaultParameterRules)
         {
             SupportedLimits = supportedLimits;
+            SupportsFull = supportsFull;
         }
 
         /// <inheritdoc />

@@ -9,7 +9,7 @@ namespace CryptoExchange.Net.SharedApis
     public record SubscribeOrderBookRequest : SharedSymbolRequest
     {
         /// <summary>
-        /// The order book depth
+        /// The order book depth. If not provided the largest book will be selected
         /// </summary>
         public int? Limit { get; set; }
 

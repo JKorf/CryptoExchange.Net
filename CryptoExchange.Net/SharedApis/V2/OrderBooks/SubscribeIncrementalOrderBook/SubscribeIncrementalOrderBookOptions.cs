@@ -25,6 +25,11 @@ namespace CryptoExchange.Net.SharedApis
         public int[] SupportedLimits { get; }
 
         /// <summary>
+        /// Whether the API supports requesting the full order book
+        /// </summary>
+        public bool SupportsFull { get; set; }
+
+        /// <summary>
         /// The type of updates the subscription produces
         /// </summary>
         public SharedOrderBookSubscriptionType UpdateType { get; }
@@ -33,10 +38,19 @@ namespace CryptoExchange.Net.SharedApis
         /// ctor
         /// </summary>
         public SubscribeIncrementalOrderBookOptions(string exchange, bool needsAuthentication, int[] limits, SharedOrderBookSubscriptionType updateType)
+            : this(exchange, needsAuthentication, limits, false, updateType)
+        {
+        }
+
+        /// <summary>
+        /// ctor
+        /// </summary>
+        public SubscribeIncrementalOrderBookOptions(string exchange, bool needsAuthentication, int[] limits, bool supportsFull, SharedOrderBookSubscriptionType updateType)
             : base(exchange, needsAuthentication, nameof(ISubscribeIncrementalOrderBookSocket.SubscribeToIncrementalOrderBookUpdatesAsync), _defaultParameterRules)
         {
             SupportedLimits = limits;
             UpdateType = updateType;
+            SupportsFull = supportsFull;
         }
 
         /// <summary>
