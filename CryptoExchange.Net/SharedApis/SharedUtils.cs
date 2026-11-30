@@ -781,6 +781,34 @@ namespace CryptoExchange.Net.SharedApis
         }
 
         /// <summary>
+        /// Subscribe to futures trigger order updates for all capabilities in parallel and return results as they arrive
+        /// </summary>
+        public static IAsyncEnumerable<WebSocketResult<UpdateSubscription>> SubscribeAllAsync(
+            this IEnumerable<SharedCapabilityResolution<ISubscribeFuturesTriggerOrdersSocket>> capabilities,
+            SubscribeFuturesTriggerOrderRequest request,
+            Action<DataEvent<SharedFuturesTriggerOrder[]>> onData,
+            CancellationToken ct = default)
+        {
+            return capabilities
+                .Select(x => x.Capability.SubscribeToFuturesTriggerOrderUpdatesAsync(request, onData, ct))
+                .ParallelEnumerateAsync();
+        }
+
+        /// <summary>
+        /// Subscribe to leverage updates for all capabilities in parallel and return results as they arrive
+        /// </summary>
+        public static IAsyncEnumerable<WebSocketResult<UpdateSubscription>> SubscribeAllAsync(
+            this IEnumerable<SharedCapabilityResolution<ISubscribeLeverageSocket>> capabilities,
+            SubscribeLeverageRequest request,
+            Action<DataEvent<SharedLeverageUpdate[]>> onData,
+            CancellationToken ct = default)
+        {
+            return capabilities
+                .Select(x => x.Capability.SubscribeToLeverageUpdatesAsync(request, onData, ct))
+                .ParallelEnumerateAsync();
+        }
+
+        /// <summary>
         /// Subscribe to ticker updates for all capabilities in parallel and return results as they arrive
         /// </summary>
         public static IAsyncEnumerable<WebSocketResult<UpdateSubscription>> SubscribeAllAsync(
