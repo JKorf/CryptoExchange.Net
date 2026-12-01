@@ -97,6 +97,35 @@ namespace CryptoExchange.Net.SharedApis
             return null;
         }
 
+        /// <summary>
+        /// Get the supported depth best matching the requested minimal depth. Note that a lower depth may be returned if there is no better alternative, or null for a full depth book
+        /// </summary>
+        /// <param name="minDepth">Min depth</param>
+        public int? GetSupportedDepth(int? minDepth)
+        {
+            if (minDepth == null)
+                return null;
+
+            if (MinLimit != null && MaxLimit != null)
+            {
+                if (minDepth >= MinLimit && minDepth <= MaxLimit)
+                    return minDepth;
+
+                if (minDepth < MinLimit)
+                    return MinLimit;
+
+                return MaxLimit;
+            }
+
+            foreach (var level in SupportedLimits!)
+            {
+                if (minDepth <= level)
+                    return level;
+            }
+
+            return SupportsFull ? null : SupportedLimits.Last();
+        }
+
         /// <inheritdoc />
         public override string ToString()
         {

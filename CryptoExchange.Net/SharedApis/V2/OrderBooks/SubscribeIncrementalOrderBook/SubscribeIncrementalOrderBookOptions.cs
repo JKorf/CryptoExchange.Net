@@ -54,6 +54,24 @@ namespace CryptoExchange.Net.SharedApis
         }
 
         /// <summary>
+        /// Get the supported depth best matching the requested minimal depth. Note that a lower depth may be returned if there is no better alternative, or null for a full depth book
+        /// </summary>
+        /// <param name="minDepth">Min depth of the book</param>
+        public int? GetSupportedDepth(int? minDepth)
+        {
+            if (minDepth == null)
+                return null;
+
+            foreach (var level in SupportedLimits!)
+            {
+                if (minDepth <= level)
+                    return level;
+            }
+
+            return SupportsFull ? null : SupportedLimits.Last();
+        }
+
+        /// <summary>
         /// Validate a request
         /// </summary>
         public override Error? ValidateRequest(SubscribeOrderBookRequest request, ISubscribeIncrementalOrderBookSocket client)
