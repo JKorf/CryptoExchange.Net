@@ -116,7 +116,7 @@ namespace CryptoExchange.Net.OrderBook.V2
 
                 var old = _status;
                 _status = value;
-                //_logger.OrderBookStatusChanged(_api, _symbol, old, value);
+                _logger.OrderBookStatusChanged(_api, _symbol, old, value);
 
                 try
                 {
@@ -142,9 +142,9 @@ namespace CryptoExchange.Net.OrderBook.V2
                 {
                     var old = _syncStatus;
                     _syncStatus = value;
+                    _logger.OrderBookSyncStatusChanged(_api, _symbol, old, value);
                 }
 
-                //_logger.OrderBookStatusChanged(_api, _symbol, old, value);
                 try
                 {
                     OnSyncStatusChange?.Invoke(_syncStatus);
