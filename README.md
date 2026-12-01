@@ -117,6 +117,14 @@ Various:
   * PlatformInfo now required support environment names in the constructor
 
 ## Release notes
+* Version 13.5.0 - 01 Dec 2026
+    * Added exceedBehaviour parameter to RateLimitAdmission for overriding what happens when limit is triggered
+    * Added Exchange and IsSupported to (I)ClientOrderBookFactory
+    * Added SupportsFull to Shared book options
+    * Enabled ClientOrderBook status logs
+    * Fixed order and user trade trackers mixing up items with the same id on different symbols
+    * Fixed bug in ForceIfFound websocket message handling
+
 * Version 13.4.0 - 27 Nov 2026
     * Updated subscription overlap detection, fixing some issues
       * Subscriptions which are covered by an earlier subscription use the same data
