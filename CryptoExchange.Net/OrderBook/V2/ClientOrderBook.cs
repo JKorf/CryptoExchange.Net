@@ -317,13 +317,13 @@ namespace CryptoExchange.Net.OrderBook.V2
             _symbol = symbol.BaseAsset + "/" + symbol.QuoteAsset;
             _api = symbol.TradingMode.ToString();
 
+            _logger = logger?.CreateLogger(Exchange) ?? NullLoggerFactory.Instance.CreateLogger(Exchange);
+
             Status = BookStatus.Stopped;
             SyncStatus = SyncStatus.Idle;
 
             _asks = new SortedList<decimal, decimal>();
             _bids = new SortedList<decimal, decimal>(new DescComparer<decimal>());
-
-            _logger = logger?.CreateLogger(Exchange) ?? NullLoggerFactory.Instance.CreateLogger(Exchange);
         }
 
         /// <summary>
