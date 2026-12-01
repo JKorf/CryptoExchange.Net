@@ -567,11 +567,12 @@ namespace CryptoExchange.Net.Sockets.Default
                         {
                             var admission = data.RateLimitAdmission ?? Parameters.RateLimitAdmissionCallbackOptions?.Invoke(_requestDefinition, data.Weight);
                             var rateRatio = admission?.MaxUtilizationRatio ?? 1.0;
+                            var exceedBehavior = admission?.OnExceedBehaviour ?? Parameters.RateLimitingBehavior;
 
                             try
                             {
                                 var limitResult = await Parameters.RateLimiter.ProcessAsync(
-                                    _logger, data.Id, RateLimitItemType.Request, _requestDefinition, null, data.Weight, Parameters.RateLimitingBehavior, null, rateRatio, _ctsSource.Token).ConfigureAwait(false);
+                                    _logger, data.Id, RateLimitItemType.Request, _requestDefinition, null, data.Weight, exceedBehavior, null, rateRatio, _ctsSource.Token).ConfigureAwait(false);
                                 if (!limitResult.Success)
                                 {
                                     await (OnRequestRateLimited?.Invoke(data.Id) ?? Task.CompletedTask).ConfigureAwait(false);

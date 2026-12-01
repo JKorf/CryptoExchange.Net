@@ -351,7 +351,8 @@ namespace CryptoExchange.Net.Clients
                 if (ClientOptions.RateLimiterEnabled)
                 {
                     var admissionOverride = AdmissionOverride.Value ?? ClientOptions.RateLimitAdmission?.Invoke(definition, requestWeight);
-                    var rateRatio = admissionOverride?.MaxUtilizationRatio ?? 1.0;                  
+                    var rateRatio = admissionOverride?.MaxUtilizationRatio ?? 1.0;
+                    var exceedBehavior = admissionOverride?.OnExceedBehaviour ?? ClientOptions.RateLimitingBehaviour;
 
                     var limitResult = await definition.RateLimitGate.ProcessAsync(
                         _logger,
@@ -360,7 +361,7 @@ namespace CryptoExchange.Net.Clients
                         definition,
                         GetAuthenticationProvider()?.Key,
                         requestWeight,
-                        ClientOptions.RateLimitingBehaviour,
+                        exceedBehavior,
                         rateLimitKeySuffix + ClientOptions.RateLimitGroup,
                         rateRatio,
                         cancellationToken).ConfigureAwait(false);
@@ -380,6 +381,7 @@ namespace CryptoExchange.Net.Clients
                     var singleRequestWeight = weightSingleLimiter ?? 1;
                     var admissionOverride = AdmissionOverride.Value ?? ClientOptions.RateLimitAdmission?.Invoke(definition, singleRequestWeight);
                     var rateRatio = admissionOverride?.MaxUtilizationRatio ?? 1.0;
+                    var exceedBehavior = admissionOverride?.OnExceedBehaviour ?? ClientOptions.RateLimitingBehaviour;
 
                     var limitResult = await definition.RateLimitGate.ProcessSingleAsync(
                         _logger,
@@ -389,7 +391,7 @@ namespace CryptoExchange.Net.Clients
                         definition,
                         GetAuthenticationProvider()?.Key,
                         singleRequestWeight,
-                        ClientOptions.RateLimitingBehaviour,
+                        exceedBehavior,
                         rateLimitKeySuffix,
                         rateRatio,
                         cancellationToken).ConfigureAwait(false);
