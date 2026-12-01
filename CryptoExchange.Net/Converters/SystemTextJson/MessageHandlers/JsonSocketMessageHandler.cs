@@ -95,7 +95,7 @@ namespace CryptoExchange.Net.Converters.SystemTextJson.MessageHandlers
                             x.Field is PropertyFieldReference propFieldRef
                             && propFieldRef.PropertyName.SequenceEqual(propField.PropertyName)
                             && propFieldRef.Depth == propField.Depth
-                            && propFieldRef.Constraint == null && propFieldRef.Constraint == null).ToList();
+                            && propFieldRef.Constraint == null && propField.Constraint == null).ToList();
                     }
 
                     foreach(var sameSearchField in existingSameSearchField)
