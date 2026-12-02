@@ -92,6 +92,11 @@ namespace CryptoExchange.Net.OrderBook.V2.Interfaces
         BookSnapshot GetLevels(int levels);
 
         /// <summary>
+        /// Get the top x levels of the order book which are within the percentage offset
+        /// </summary>
+        BookSnapshot GetDepth(decimal percentage);
+
+        /// <summary>
         /// Start connecting and synchronizing the order book
         /// </summary>
         /// <param name="ct">A cancellation token to stop the order book when canceled</param>

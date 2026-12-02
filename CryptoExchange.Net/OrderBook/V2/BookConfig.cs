@@ -42,5 +42,9 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// Max wait time for an order book to reach synced status
         /// </summary>
         public TimeSpan SyncTimeout { get; set; } = TimeSpan.FromSeconds(10);
+        /// <summary>
+        /// Whether to use the snapshot subscription instead of the incremental subscription even though it's available
+        /// </summary>
+        public bool ForceSnapshotSubscription { get; set; } = false;
     }
 }

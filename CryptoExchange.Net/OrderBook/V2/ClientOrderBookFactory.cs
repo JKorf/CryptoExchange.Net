@@ -13,8 +13,14 @@ namespace CryptoExchange.Net.OrderBook.V2
     /// </summary>
     public abstract class ClientOrderBookFactory
     {
-        private readonly ILoggerFactory _logger;
-        private readonly ISharedApiClientBase _api;
+        /// <summary>
+        /// Logger
+        /// </summary>
+        protected readonly ILoggerFactory _logger;
+        /// <summary>
+        /// Api client
+        /// </summary>
+        protected readonly ISharedApiClientBase _api;
 
         /// <summary>
         /// Exchange name
@@ -40,7 +46,7 @@ namespace CryptoExchange.Net.OrderBook.V2
                 // Single subscription pushing snapshot and then incremental updates
                 return true;
 
-            var restApi = _api.GetCapability<IGetOrderBookRest>(mode)?.Capability;
+            var restApi = _api.GetCapability<IGetOrderBook>(mode)?.Capability;
             if (incrementalApi != null && restApi != null)
                 // Subscription pushing incremental updates and a REST endpoint to get the snapshot
                 return true;
@@ -56,7 +62,7 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// <summary>
         /// Create a new order book
         /// </summary>
-        protected IClientOrderBook Create(SharedSymbol symbol, BookConfig config, ExchangeParameters? exchangeParameters = null)
+        protected virtual IClientOrderBook Create(SharedSymbol symbol, BookConfig config, ExchangeParameters? exchangeParameters = null)
         {
             return new ClientOrderBook(
                 _logger,
