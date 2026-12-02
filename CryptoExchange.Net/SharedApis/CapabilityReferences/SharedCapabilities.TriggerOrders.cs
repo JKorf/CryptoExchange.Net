@@ -51,6 +51,11 @@ namespace CryptoExchange.Net.SharedApis
                 /// Cancel a futures trigger order capability.
                 /// </summary>
                 public static SharedRestCapability<ICancelFuturesTriggerOrder, ICancelFuturesTriggerOrderRest> CancelOrder { get; } = new();
+
+                /// <summary>
+                /// Subscribe to futures trigger order updates capability.
+                /// </summary>
+                public static SharedCapabilityReference<ISubscribeFuturesTriggerOrdersSocket> SubscribeOrders { get; } = new();
             }
         }
     }
