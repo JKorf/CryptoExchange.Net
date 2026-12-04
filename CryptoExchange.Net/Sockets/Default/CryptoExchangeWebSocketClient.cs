@@ -1,4 +1,4 @@
-﻿using CryptoExchange.Net.Logging.Extensions;
+using CryptoExchange.Net.Logging.Extensions;
 using CryptoExchange.Net.Objects;
 using CryptoExchange.Net.Objects.Errors;
 using CryptoExchange.Net.Objects.Sockets;
@@ -8,7 +8,6 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Buffers;
 using System.Collections.Concurrent;
-using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.WebSockets;
@@ -137,7 +136,7 @@ namespace CryptoExchange.Net.Sockets.Default
             _sendEvent = new AsyncResetEvent();
             _sendBuffer = new ConcurrentQueue<SendItem>();
             _ctsSource = new CancellationTokenSource();
-            _receiveBufferSize = websocketParameters.ReceiveBufferSize ?? 65536;
+            _receiveBufferSize = websocketParameters.ReceiveBufferSize ?? 16192;
             _baseAddress = $"{Uri.Scheme}://{Uri.Host}";
             _requestDefinition = new RequestDefinition(_baseAddress, Uri.AbsolutePath, HttpMethod.Get) { ConnectionId = Id };
 
@@ -294,12 +293,7 @@ namespace CryptoExchange.Net.Sockets.Default
                 _logger.SocketStartingProcessing(Id);
                 SetProcessState(ProcessState.Processing);
                 var sendTask = SendLoopAsync();
-                Task receiveTask;
-#if !NETSTANDARD2_0
-                receiveTask = ReceiveLoopNewAsync();
-#else
-                receiveTask = ReceiveLoopAsync();
-#endif
+                var receiveTask = ReceiveLoopAsync();
                 var timeoutTask = Parameters.Timeout != null && Parameters.Timeout > TimeSpan.FromSeconds(0) ? CheckTimeoutAsync() : Task.CompletedTask;
                 await Task.WhenAll(sendTask, receiveTask, timeoutTask).ConfigureAwait(false);
                 _logger.SocketFinishedProcessing(Id);
@@ -624,140 +618,146 @@ namespace CryptoExchange.Net.Sockets.Default
             }
         }
 
-#if NETSTANDARD2_0
         /// <summary>
         /// Loop for receiving and reassembling data
         /// </summary>
         /// <returns></returns>
         private async Task ReceiveLoopAsync()
         {
-            byte[] rentedBuffer = _receiveBufferPool.Rent(_receiveBufferSize);
-            var buffer = new ArraySegment<byte>(rentedBuffer);
-            var broken = false;
+            byte[] buffer = _receiveBufferPool.Rent(_receiveBufferSize);
+            var written = 0;
+            var updatesSmallerBufferSize = 0;
+            var multiPartMessage = false;
             try
             {
-                while (true)
+                while (!_ctsSource.IsCancellationRequested)
                 {
-                    if (_ctsSource.IsCancellationRequested || broken)
-                        break;
-
-                    MemoryStream? multipartStream = null;
-                    WebSocketReceiveResult? receiveResult = null;
-                    bool multiPartMessage = false;
-                    while (true)
+                    if (written == buffer.Length)
                     {
-                        try
-                        {
-                            receiveResult = await _socket.ReceiveAsync(buffer, _ctsSource.Token).ConfigureAwait(false);
-                            _bytesReceived += receiveResult.Count;
-                        }
-                        catch (OperationCanceledException ex)
-                        {
-                            if (ex.InnerException?.InnerException?.Message.Contains("KeepAliveTimeout") == true)
-                                // Specific case that the websocket connection got closed because of a ping frame timeout
-                                // Unfortunately doesn't seem to be a nicer way to catch
-                                _logger.SocketPingTimeout(Id);
+                        // If the buffer is full, rent a larger one and copy the data to it
+                        var newLength = checked(buffer.Length * 4);
+                        if (_logger.IsEnabled(LogLevel.Trace))
+                            _logger.LogTrace($"Increasing buffer size from {buffer.Length} to {newLength}");
 
+                        var larger = _receiveBufferPool.Rent(newLength);
+                        buffer.AsSpan(0, written).CopyTo(larger);
+                        _receiveBufferPool.Return(buffer, clearArray: true);
+                        buffer = larger;
+                        updatesSmallerBufferSize = 0;
+                    }
+
+#if NETSTANDARD2_0
+                    WebSocketReceiveResult receiveResult;
+#else
+                    ValueWebSocketReceiveResult receiveResult;
+#endif
+                    try
+                    {
+#if NETSTANDARD2_0
+                        var remainingBuffer = new ArraySegment<byte>(buffer, written, buffer.Length - written);
+                        receiveResult = await _socket.ReceiveAsync(remainingBuffer, _ctsSource.Token).ConfigureAwait(false);
+#else
+                        receiveResult = await _socket.ReceiveAsync(buffer.AsMemory(written), _ctsSource.Token).ConfigureAwait(false);
+#endif
+                        _bytesReceived += receiveResult.Count;
+                    }
+                    catch (OperationCanceledException ex)
+                    {
+                        if (ex.InnerException?.InnerException?.Message.Contains("KeepAliveTimeout") == true)
+                            // Specific case that the websocket connection got closed because of a ping frame timeout
+                            // Unfortunately doesn't seem to be a nicer way to catch
+                            _logger.SocketPingTimeout(Id);
+
+                        if (_closeTask?.IsCompleted != false)
+                            _closeTask = CloseInternalAsync();
+
+                        // canceled
+                        break;
+                    }
+                    catch (Exception wse)
+                    {
+                        if (!_ctsSource.Token.IsCancellationRequested && !_stopRequested)
+                            // Connection closed unexpectedly
+                            await (OnError?.Invoke(wse) ?? Task.CompletedTask).ConfigureAwait(false);
+
+                        if (_closeTask?.IsCompleted != false)
+                            _closeTask = CloseInternalAsync();
+
+                        break;
+                    }
+
+                    LastReceiveTime = DateTime.UtcNow;
+                    if (receiveResult.MessageType == WebSocketMessageType.Close)
+                    {
+#if NETSTANDARD2_0
+                        var closeStatus = receiveResult.CloseStatus?.ToString() ?? string.Empty;
+                        var closeDescription = receiveResult.CloseStatusDescription;
+#else
+                        var closeStatus = _socket.CloseStatus?.ToString() ?? string.Empty;
+                        var closeDescription = _socket.CloseStatusDescription;
+#endif
+
+                        // Connection closed
+                        if (_socket.State == WebSocketState.CloseReceived)
+                        {
+                            // Close received means it server initiated, we should send a confirmation and close the socket
+                            _logger.SocketReceivedCloseMessage(Id, closeStatus, closeDescription ?? string.Empty);
                             if (_closeTask?.IsCompleted != false)
                                 _closeTask = CloseInternalAsync();
-
-                            // canceled
-                            break;
-                        }
-                        catch (Exception wse)
-                        {
-                            if (!_ctsSource.Token.IsCancellationRequested && !_stopRequested)
-                                // Connection closed unexpectedly
-                                await (OnError?.Invoke(wse) ?? Task.CompletedTask).ConfigureAwait(false);
-
-                            if (_closeTask?.IsCompleted != false)
-                                _closeTask = CloseInternalAsync();
-
-                            broken = true;
-                            break;
-                        }
-
-                        LastReceiveTime = DateTime.UtcNow;
-                        if (receiveResult.MessageType == WebSocketMessageType.Close)
-                        {
-                            // Connection closed
-                            if (_socket.State == WebSocketState.CloseReceived)
-                            {
-                                // Close received means it server initiated, we should send a confirmation and close the socket
-                                _logger.SocketReceivedCloseMessage(Id, receiveResult.CloseStatus.ToString()!, receiveResult.CloseStatusDescription ?? string.Empty);
-                                if (_closeTask?.IsCompleted != false)
-                                    _closeTask = CloseInternalAsync();
-                            }
-                            else
-                            {
-                                // Means the socket is now closed and we were the one initiating it
-                                _logger.SocketReceivedCloseConfirmation(Id, receiveResult.CloseStatus.ToString()!, receiveResult.CloseStatusDescription ?? string.Empty);
-                            }
-
-                            break;
-                        }
-
-                        if (!receiveResult.EndOfMessage)
-                        {
-                            // We received data, but it is not complete, write it to a memory stream for reassembling
-                            multiPartMessage = true;
-                            if (_logger.IsEnabled(LogLevel.Trace))
-                                _logger.SocketReceivedPartialMessage(Id, receiveResult.Count);
-
-                            // Write the data to a memory stream to be reassembled later
-                            if (multipartStream == null)
-                                multipartStream = new MemoryStream();
-                            multipartStream.Write(buffer.Array!, buffer.Offset, receiveResult.Count);
                         }
                         else
                         {
-                            if (!multiPartMessage)
-                            {
-                                // Received a complete message and it's not multi part
-                                if (_logger.IsEnabled(LogLevel.Trace))
-                                    _logger.SocketReceivedSingleMessage(Id, receiveResult.Count);
-
-                                ProcessDataNew(receiveResult.MessageType, new ReadOnlySpan<byte>(buffer.Array!, buffer.Offset, receiveResult.Count));
-                            }
-                            else
-                            {
-                                // Received the end of a multipart message, write to memory stream for reassembling
-                                if (_logger.IsEnabled(LogLevel.Trace))
-                                    _logger.SocketReceivedPartialMessage(Id, receiveResult.Count);
-
-                                multipartStream!.Write(buffer.Array!, buffer.Offset, receiveResult.Count);
-                            }
-
-                            break;
+                            // Means the socket is now closed and we were the one initiating it
+                            _logger.SocketReceivedCloseConfirmation(Id, closeStatus, closeDescription ?? string.Empty);
                         }
+
+                        break;
                     }
 
+                    written += receiveResult.Count;
+                    if (!receiveResult.EndOfMessage)
+                    {
+                        multiPartMessage = true;
+                        if (_logger.IsEnabled(LogLevel.Trace))
+                            _logger.SocketReceivedPartialMessage(Id, receiveResult.Count);
+
+                        continue;
+                    }
+
+                    // Received a complete message
+                    if (_logger.IsEnabled(LogLevel.Trace))
+                    {
+                        if (!multiPartMessage)
+                            _logger.SocketReceivedSingleMessage(Id, written);
+                        else
+                            _logger.SocketReassembledMessage(Id, written);
+                    }
+
+                    ProcessDataNew(receiveResult.MessageType, buffer.AsSpan(0, written));
                     UpdateReceivedMessages();
 
-                    if (receiveResult?.MessageType == WebSocketMessageType.Close)
-                        // Received close message
-                        break;
+                    if (written <= buffer.Length / 4)
+                        updatesSmallerBufferSize++;
+                    else
+                        updatesSmallerBufferSize = 0;
 
-                    if (receiveResult == null || _ctsSource.IsCancellationRequested)
-                        // Error during receiving or cancellation requested, stop.
-                        break;
-
-                    if (multiPartMessage)
+                    if (updatesSmallerBufferSize >= 20
+                        && buffer.Length / 2 >= _receiveBufferSize)
                     {
-                        // When the connection gets interrupted we might not have received a full message
-                        if (receiveResult?.EndOfMessage == true)
-                        {
-                            if (_logger.IsEnabled(LogLevel.Trace))
-                                _logger.SocketReassembledMessage(Id, multipartStream!.Length);
+                        // If we've received 20 messages which are less than 0.25 of the buffer size,
+                        // and the buffer is larger than the configured minimum size, shrink the buffer to reduce memory footprint
+                        var shrunkBuffer = _receiveBufferPool.Rent(buffer.Length / 2);
+                        var prevBuffer = buffer;
+                        buffer = shrunkBuffer;
+                        _receiveBufferPool.Return(prevBuffer, clearArray: true);
 
-                            // Get the underlying buffer of the memory stream holding the written data and delimit it (GetBuffer return the full array, not only the written part)
-                             ProcessDataNew(receiveResult.MessageType, new ReadOnlySpan<byte>(multipartStream!.GetBuffer(), 0, (int)multipartStream.Length));
-                        }
-                        else
-                        {
-                            _logger.SocketDiscardIncompleteMessage(Id, multipartStream!.Length);
-                        }
+                        if (_logger.IsEnabled(LogLevel.Trace))
+                            _logger.LogTrace($"Shrunk buffer size down from {prevBuffer.Length} to {shrunkBuffer.Length}");
+                        updatesSmallerBufferSize = 0;
                     }
+
+                    multiPartMessage = false;
+                    written = 0;
                 }
             }
             catch (Exception e)
@@ -772,165 +772,10 @@ namespace CryptoExchange.Net.Sockets.Default
             }
             finally
             {
-                _receiveBufferPool.Return(rentedBuffer, true);
+                _receiveBufferPool.Return(buffer, true);
                 _logger.SocketReceiveLoopFinished(Id);
             }
         }
-#endif
-
-#if !NETSTANDARD2_0
-        /// <summary>
-        /// Loop for receiving and reassembling data
-        /// </summary>
-        /// <returns></returns>
-        private async Task ReceiveLoopNewAsync()
-        {
-            byte[] rentedBuffer = _receiveBufferPool.Rent(_receiveBufferSize);
-            var buffer = new Memory<byte>(rentedBuffer);
-            var broken = false;
-            try
-            {
-                while (true)
-                {
-                    if (_ctsSource.IsCancellationRequested || broken)
-                        break;
-
-                    MemoryStream? multipartStream = null;
-                    ValueWebSocketReceiveResult receiveResult = new();
-                    bool multiPartMessage = false;
-                    while (true)
-                    {
-                        try
-                        {
-                            receiveResult = await _socket.ReceiveAsync(buffer, _ctsSource.Token).ConfigureAwait(false);
-                            _bytesReceived += receiveResult.Count;
-                        }
-                        catch (OperationCanceledException ex)
-                        {
-                            if (ex.InnerException?.InnerException?.Message.Contains("KeepAliveTimeout") == true)
-                                // Specific case that the websocket connection got closed because of a ping frame timeout
-                                // Unfortunately doesn't seem to be a nicer way to catch
-                                _logger.SocketPingTimeout(Id);
-
-                            if (_closeTask?.IsCompleted != false)
-                                _closeTask = CloseInternalAsync();
-
-                            // canceled
-                            break;
-                        }
-                        catch (Exception wse)
-                        {
-                            if (!_ctsSource.Token.IsCancellationRequested && !_stopRequested)
-                                // Connection closed unexpectedly
-                                await (OnError?.Invoke(wse) ?? Task.CompletedTask).ConfigureAwait(false);
-
-                            if (_closeTask?.IsCompleted != false)
-                                _closeTask = CloseInternalAsync();
-
-                            broken = true;
-                            break;
-                        }
-
-                        LastReceiveTime = DateTime.UtcNow;
-                        if (receiveResult.MessageType == WebSocketMessageType.Close)
-                        {
-                            // Connection closed
-                            if (_socket.State == WebSocketState.CloseReceived)
-                            {
-                                // Close received means it server initiated, we should send a confirmation and close the socket
-                                _logger.SocketReceivedCloseMessage(Id, _socket.CloseStatus.ToString()!, _socket.CloseStatusDescription ?? string.Empty);
-                                if (_closeTask?.IsCompleted != false)
-                                    _closeTask = CloseInternalAsync();
-                            }
-                            else
-                            {
-                                // Means the socket is now closed and we were the one initiating it
-                                _logger.SocketReceivedCloseConfirmation(Id, _socket.CloseStatus.ToString()!, _socket.CloseStatusDescription ?? string.Empty);
-                            }
-
-                            break;
-                        }
-
-                        if (!receiveResult.EndOfMessage)
-                        {
-                            // We received data, but it is not complete, write it to a memory stream for reassembling
-                            multiPartMessage = true;
-
-                            if (_logger.IsEnabled(LogLevel.Trace))
-                                _logger.SocketReceivedPartialMessage(Id, receiveResult.Count);
-
-                            // Write the data to a memory stream to be reassembled later
-                            multipartStream ??= new MemoryStream();
-                            multipartStream.Write(buffer.Span.Slice(0, receiveResult.Count));
-                        }
-                        else
-                        {
-                            if (!multiPartMessage)
-                            {
-                                // Received a complete message and it's not multi part
-                                if (_logger.IsEnabled(LogLevel.Trace))
-                                    _logger.SocketReceivedSingleMessage(Id, receiveResult.Count);
-
-                                ProcessDataNew(receiveResult.MessageType, buffer.Span.Slice(0, receiveResult.Count));
-                            }
-                            else
-                            {
-                                // Received the end of a multipart message, write to memory stream for reassembling
-                                if (_logger.IsEnabled(LogLevel.Trace))
-                                    _logger.SocketReceivedPartialMessage(Id, receiveResult.Count);
-
-                                multipartStream!.Write(buffer.Span.Slice(0, receiveResult.Count));
-                            }
-
-                            break;
-                        }
-                    }
-
-                    UpdateReceivedMessages();
-
-                    if (receiveResult.MessageType == WebSocketMessageType.Close)
-                        // Received close message
-                        break;
-
-                    if (_ctsSource.IsCancellationRequested)
-                        // Error during receiving or cancellation requested, stop.
-                        break;
-
-                    if (multiPartMessage)
-                    {
-                        // When the connection gets interrupted we might not have received a full message
-                        if (receiveResult.EndOfMessage == true)
-                        {
-                            if (_logger.IsEnabled(LogLevel.Trace))
-                                _logger.SocketReassembledMessage(Id, multipartStream!.Length);
-
-                            // Get the underlying buffer of the memory stream holding the written data and delimit it (GetBuffer return the full array, not only the written part)                            
-                            ProcessDataNew(receiveResult.MessageType, new ReadOnlySpan<byte>(multipartStream!.GetBuffer(), 0, (int)multipartStream.Length));
-                        }
-                        else
-                        {
-                            _logger.SocketDiscardIncompleteMessage(Id, multipartStream!.Length);
-                        }
-                    }
-                }
-            }
-            catch(Exception e)
-            {
-                // Because this is running in a separate task and not awaited until the socket gets closed
-                // any exception here will crash the receive processing, but do so silently unless the socket gets stopped.
-                // Make sure we at least let the owner know there was an error
-                _logger.SocketReceiveLoopStoppedWithException(Id, e);
-                await (OnError?.Invoke(e) ?? Task.CompletedTask).ConfigureAwait(false);
-                if (_closeTask?.IsCompleted != false)
-                    _closeTask = CloseInternalAsync();
-            }
-            finally
-            {
-                _receiveBufferPool.Return(rentedBuffer, true);
-                _logger.SocketReceiveLoopFinished(Id);
-            }
-        }
-#endif
 
         /// <summary>
         /// Process a stream message
