@@ -217,10 +217,5 @@ namespace CryptoExchange.Net.Sockets.Default.Routing
         {
             return new MessageRouter(routes);
         }
-
-        /// <summary>
-        /// Whether this matcher contains a specific link
-        /// </summary>
-        public bool ContainsCheck(MessageRoute route) => Routes.Any(x => x.TypeIdentifier == route.TypeIdentifier && x.TopicFilter == route.TopicFilter);
     }
 }

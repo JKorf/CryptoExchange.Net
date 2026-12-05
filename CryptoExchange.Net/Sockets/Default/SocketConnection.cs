@@ -550,7 +550,8 @@ namespace CryptoExchange.Net.Sockets.Default
             if (typeIdentifier == null)
             {
                 // Both deserialization type and identifier null, can't process
-                _logger.LogWarning("Failed to evaluate message. Data: {Message}", Encoding.UTF8.GetString(data.ToArray()));
+                if (_logger.IsEnabled(LogLevel.Warning))
+                    _logger.LogWarning("Failed to evaluate message. Data: {Message}", originalData ?? Encoding.UTF8.GetString(data.ToArray()));
                 return;
             }
 
@@ -560,7 +561,8 @@ namespace CryptoExchange.Net.Sockets.Default
                 if (!ApiClient.HandleUnhandledMessage(this, typeIdentifier, data))
                 {
                     // No handler found for identifier either, can't process
-                    _logger.LogWarning("Failed to determine message type for identifier {Identifier}. Data: {Message}", typeIdentifier, Encoding.UTF8.GetString(data.ToArray()));
+                    if (_logger.IsEnabled(LogLevel.Warning))
+                        _logger.LogWarning("Failed to determine message type for identifier {Identifier}. Data: {Message}", typeIdentifier, originalData ?? Encoding.UTF8.GetString(data.ToArray()));
                 }
 
                 return;
@@ -572,9 +574,9 @@ namespace CryptoExchange.Net.Sockets.Default
                 if (routingEntry.IsStringOutput)
                 {
 #if NETSTANDARD2_0
-                    result = Encoding.UTF8.GetString(data.ToArray());
+                    result = originalData ?? Encoding.UTF8.GetString(data.ToArray());
 #else
-                    result = Encoding.UTF8.GetString(data);
+                    result = originalData ?? Encoding.UTF8.GetString(data);
 #endif
                 }
                 else
@@ -584,14 +586,16 @@ namespace CryptoExchange.Net.Sockets.Default
             }
             catch(Exception ex)
             {
-                _logger.LogWarning(ex, "Deserialization failed. Data: {Message}", Encoding.UTF8.GetString(data.ToArray()));
+                if (_logger.IsEnabled(LogLevel.Warning))
+                    _logger.LogWarning(ex, "Deserialization failed. Data: {Message}", originalData ?? Encoding.UTF8.GetString(data.ToArray()));
                 return;
             }
 
             if (result == null)
             {
                 // Deserialize error
-                _logger.LogWarning("Deserialization returned null. Data: {Message}", Encoding.UTF8.GetString(data.ToArray()));
+                if (_logger.IsEnabled(LogLevel.Warning))
+                    _logger.LogWarning("Deserialization returned null. Data: {Message}", originalData ?? Encoding.UTF8.GetString(data.ToArray()));
                 return;
             }
 
@@ -608,11 +612,9 @@ namespace CryptoExchange.Net.Sockets.Default
             {
                 if (!ApiClient.HandleUnhandledMessage(this, typeIdentifier, data))
                 {
-                    _logger.ReceivedMessageNotMatchedToAnyListener(
-                        SocketId,
-                        typeIdentifier,
                         topicFilter!,
                         string.Join(",", _listeners.SelectMany(x => x.MessageRouter.Routes.Where(x => x.TypeIdentifier == typeIdentifier).Select(x => x.TopicFilter ?? "[null]"))));
+                    }
                 }
             }
         }
