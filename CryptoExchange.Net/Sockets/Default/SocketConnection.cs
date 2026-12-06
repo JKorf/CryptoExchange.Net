@@ -600,13 +600,7 @@ namespace CryptoExchange.Net.Sockets.Default
             }
 
             var topicFilter = messageConverter.GetTopicFilter(result);
-            var processed = false;
-            foreach (var handler in routingEntry.Handlers)
-            {
-                var thisHandled = handler.Handle(typeIdentifier, topicFilter, this, receiveTime, originalData, result);
-                if (thisHandled)
-                    processed = true;
-            }
+            var processed = routingEntry.Handle(typeIdentifier, topicFilter, this, receiveTime, originalData, result);
 
             if (!processed)
             {
@@ -1421,7 +1415,8 @@ namespace CryptoExchange.Net.Sockets.Default
 
         private void UpdateRoutingTable()
         {
-            _routingTable.Update(_listeners);
+            lock (_listenersLock)
+                _routingTable.Update(_listeners);
         }
 
         private void AddMessageProcessor(IMessageProcessor processor)

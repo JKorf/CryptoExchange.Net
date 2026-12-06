@@ -1,8 +1,12 @@
+using CryptoExchange.Net.Objects;
 using CryptoExchange.Net.Sockets.Default;
 using CryptoExchange.Net.Sockets.Default.Routing;
 using CryptoExchange.Net.Sockets.Interfaces;
+using CryptoExchange.Net.UnitTests.Implementations;
+using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace CryptoExchange.Net.UnitTests.SocketRoutingTests
@@ -143,6 +147,46 @@ namespace CryptoExchange.Net.UnitTests.SocketRoutingTests
             Assert.That(intCollection.IsStringOutput, Is.False);
             Assert.That(intCollection.DeserializationType, Is.EqualTo(typeof(int)));
             Assert.That(intCollection.Handlers, Is.Empty);
+        }
+
+        [TestCase("BTC", "btc,query,all,mixed-all,mixed-btc")]
+        [TestCase("ETH", "query,all,mixed-all,eth")]
+        [TestCase("btc", "query,all,mixed-all")]
+        [TestCase(null, "query,all,mixed-all")]
+        public void Handle_Should_VisitMatchingAndUnfilteredProcessors_InRegistrationOrder(string? topic, string expected)
+        {
+            var calls = new List<string>();
+            var btc = CreateSubscription(CreateRoute("BTC", "btc"));
+            var query = new TestQuery(new TestSocketMessage { Id = 1 }, false)
+            {
+                MessageRouter = MessageRouter.CreateForQuery<string, TestSocketMessage>("trade", (_, _, _, _) =>
+                {
+                    calls.Add("query");
+                    return CallResult.Ok(new TestSocketMessage());
+                })
+            };
+            var all = CreateSubscription(CreateRoute(string.Empty, "all"));
+            var mixed = CreateSubscription(CreateRoute(null, "mixed-all"), CreateRoute("BTC", "mixed-btc"));
+            var eth = CreateSubscription(CreateRoute("ETH", "eth"));
+            var table = new RoutingTable();
+            table.Update([btc, query, all, mixed, eth]);
+
+            var handled = table.GetRouteTableEntry("trade")!.Handle("trade", topic, null!, DateTime.UtcNow, null, "update");
+
+            Assert.That(handled, Is.True);
+            Assert.That(string.Join(",", calls), Is.EqualTo(expected));
+            Assert.That(mixed.ConnectionInvocations, Is.EqualTo(1));
+            Assert.That(eth.ConnectionInvocations, Is.EqualTo(topic == "ETH" ? 1 : 0));
+
+            MessageRoute CreateRoute(string? filter, string label) =>
+                MessageRoute.CreateForEvent<string>("trade", filter, (_, _, _, _) =>
+                {
+                    calls.Add(label);
+                    return CallResult.Ok();
+                });
+
+            static TestSubscription<string> CreateSubscription(params MessageRoute[] routes) =>
+                new(NullLogger.Instance, _ => { }, false, false) { MessageRouter = MessageRouter.Create(routes) };
         }
 
         private sealed class TestMessageProcessor : IMessageProcessor

@@ -16,6 +16,8 @@ namespace CryptoExchange.Net.Sockets.Default.Routing
 #endif
 
         public Type DeserializationType { get; }
+        internal bool HasUnfilteredRoutes => _routesWithoutTopicFilter.Count > 0;
+        internal Dictionary<string, List<MessageRoute>>.KeyCollection TopicFilters => _routesWithTopicFilter.Keys;
 
         public RouteCollection(Type routeType)
         {

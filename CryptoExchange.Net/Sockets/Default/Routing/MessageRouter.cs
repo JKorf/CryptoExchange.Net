@@ -33,6 +33,8 @@ namespace CryptoExchange.Net.Sockets.Default.Routing
         private RouteCollection? GetRoutes(string typeIdentifier)
             => (_routingTable ?? throw new NullReferenceException("Routing table not build before handling")).GetRoutes(typeIdentifier);
 
+        internal RouteCollection? GetBuiltRoutes(string typeIdentifier) => _routingTable?.GetRoutes(typeIdentifier);
+
         /// <summary>
         /// Build the route mapping
         /// </summary>
