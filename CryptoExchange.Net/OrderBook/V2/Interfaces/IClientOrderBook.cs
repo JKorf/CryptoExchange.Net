@@ -17,7 +17,10 @@ namespace CryptoExchange.Net.OrderBook.V2.Interfaces
         /// The exchange the book is for
         /// </summary>
         string Exchange { get; }
-
+        /// <summary>
+        /// The underlying data stream type
+        /// </summary>
+        BookDataType DataType { get; }
         /// <summary>
         /// The status of the order book
         /// </summary>

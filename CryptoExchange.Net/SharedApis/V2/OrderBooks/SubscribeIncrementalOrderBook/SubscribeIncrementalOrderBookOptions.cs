@@ -22,17 +22,22 @@ namespace CryptoExchange.Net.SharedApis
         /// <summary>
         /// Order book depths supported for updates
         /// </summary>
-        public int[] SupportedLimits { get; }
+        public int[] SupportedLimits => DepthSupport.SupportedDepths ?? [];
 
         /// <summary>
         /// Whether the API supports requesting the full order book
         /// </summary>
-        public bool SupportsFull { get; set; }
+        public bool SupportsFull => DepthSupport.SupportsFullDepth;
 
         /// <summary>
         /// The type of updates the subscription produces
         /// </summary>
         public SharedOrderBookSubscriptionType UpdateType { get; }
+
+        /// <summary>
+        /// Depth support
+        /// </summary>
+        public SharedDepthSupport DepthSupport { get; }
 
         /// <summary>
         /// ctor
@@ -48,28 +53,15 @@ namespace CryptoExchange.Net.SharedApis
         public SubscribeIncrementalOrderBookOptions(string exchange, bool needsAuthentication, int[] limits, bool supportsFull, SharedOrderBookSubscriptionType updateType)
             : base(exchange, needsAuthentication, nameof(ISubscribeIncrementalOrderBookSocket.SubscribeToIncrementalOrderBookUpdatesAsync), _defaultParameterRules)
         {
-            SupportedLimits = limits;
+            DepthSupport = new SharedDepthSupport(limits, supportsFull);
             UpdateType = updateType;
-            SupportsFull = supportsFull;
         }
 
         /// <summary>
-        /// Get the supported depth best matching the requested minimal depth. Note that a lower depth may be returned if there is no better alternative, or null for a full depth book
+        /// Get the supported depth best matching the requested minimal depth. Note that a lower depth may be returned if there is no better alternative
         /// </summary>
-        /// <param name="minDepth">Min depth of the book</param>
-        public int? GetSupportedDepth(int? minDepth)
-        {
-            if (minDepth == null)
-                return null;
-
-            foreach (var level in SupportedLimits!)
-            {
-                if (minDepth <= level)
-                    return level;
-            }
-
-            return SupportsFull ? null : SupportedLimits.Last();
-        }
+        /// <param name="minDepth">Min depth of the book, or null to check for full depth support</param>
+        public int? GetSupportedDepth(int minDepth) => DepthSupport.GetSupportedDepth(minDepth);
 
         /// <summary>
         /// Validate a request

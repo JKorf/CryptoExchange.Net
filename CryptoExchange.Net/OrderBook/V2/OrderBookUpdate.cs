@@ -38,7 +38,7 @@ namespace CryptoExchange.Net.OrderBook.V2
     /// <summary>
     /// Order book snapshot
     /// </summary>
-    internal class OrderBookSnapshot
+    public class OrderBookSnapshot
     {
         public DateTime? LocalDataTime { get; set; }
         public DateTime? ServerDataTime { get; set; }

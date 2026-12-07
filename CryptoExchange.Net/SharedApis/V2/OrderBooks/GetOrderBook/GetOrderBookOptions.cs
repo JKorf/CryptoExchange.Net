@@ -22,21 +22,26 @@ namespace CryptoExchange.Net.SharedApis
         /// <summary>
         /// Supported order book depths
         /// </summary>
-        public int[]? SupportedLimits { get; set; }
+        public int[]? SupportedLimits => DepthSupport.SupportedDepths;
 
         /// <summary>
         /// The min order book depth
         /// </summary>
-        public int? MinLimit { get; set; }
+        public int? MinLimit => DepthSupport.MinDepth;
         /// <summary>
         /// The max order book depth
         /// </summary>
-        public int? MaxLimit { get; set; }
+        public int? MaxLimit => DepthSupport.MaxDepth;
 
         /// <summary>
         /// Whether the API supports requesting the full order book
         /// </summary>
-        public bool SupportsFull { get; set; }
+        public bool SupportsFull => DepthSupport.SupportsFullDepth;
+
+        /// <summary>
+        /// Depth support
+        /// </summary>
+        public SharedDepthSupport DepthSupport { get; }
 
         /// <summary>
         /// ctor
@@ -52,9 +57,7 @@ namespace CryptoExchange.Net.SharedApis
         public GetOrderBookOptions(string exchange, bool supportsFull, int minLimit, int maxLimit, bool authenticated) 
             : base(exchange, authenticated, nameof(IGetOrderBookRest.GetOrderBookAsync), _defaultParameterRules)
         {
-            MinLimit = minLimit;
-            MaxLimit = maxLimit;
-            SupportsFull = supportsFull;
+            DepthSupport = new SharedDepthSupport(minLimit, maxLimit, supportsFull);
         }
 
         /// <summary>
@@ -71,8 +74,7 @@ namespace CryptoExchange.Net.SharedApis
         public GetOrderBookOptions(string exchange, bool supportsFull, int[] supportedLimits, bool authenticated) 
             : base(exchange, authenticated, nameof(IGetOrderBookRest.GetOrderBookAsync), _defaultParameterRules)
         {
-            SupportedLimits = supportedLimits;
-            SupportsFull = supportsFull;
+            DepthSupport = new SharedDepthSupport(supportedLimits, supportsFull);
         }
 
         /// <inheritdoc />
@@ -98,33 +100,10 @@ namespace CryptoExchange.Net.SharedApis
         }
 
         /// <summary>
-        /// Get the supported depth best matching the requested minimal depth. Note that a lower depth may be returned if there is no better alternative, or null for a full depth book
+        /// Get the supported depth best matching the requested minimal depth. Note that a lower depth may be returned if there is no better alternative
         /// </summary>
-        /// <param name="minDepth">Min depth</param>
-        public int? GetSupportedDepth(int? minDepth)
-        {
-            if (minDepth == null)
-                return null;
-
-            if (MinLimit != null && MaxLimit != null)
-            {
-                if (minDepth >= MinLimit && minDepth <= MaxLimit)
-                    return minDepth;
-
-                if (minDepth < MinLimit)
-                    return MinLimit;
-
-                return MaxLimit;
-            }
-
-            foreach (var level in SupportedLimits!)
-            {
-                if (minDepth <= level)
-                    return level;
-            }
-
-            return SupportsFull ? null : SupportedLimits.Last();
-        }
+        /// <param name="minDepth">Min depth of the book, or null to check for full depth support</param>
+        public int? GetSupportedDepth(int minDepth) => DepthSupport.GetSupportedDepth(minDepth);
 
         /// <inheritdoc />
         public override string ToString()
