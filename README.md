@@ -117,6 +117,16 @@ Various:
   * PlatformInfo now required support environment names in the constructor
 
 ## Release notes
+* Version 13.6.0 - 07 Dec 2026
+    Added GetSupportedDepth, DepthSupport to GetOrderBookOptions, SubscribeOrderBookOptions and SubscribeIncrementalOrderBookOptions
+    Added IGetOrderBookSocket Shared interface
+    Added SharedModel as base model for Shared API response models
+      Adds AdditionalData to each model allowing for API specific additional data
+    Updated ClientOrderBook and ClientOrderBookFactory
+    Updated WebSocket receive logic, improving multipart message performance
+    Updated WebSocket routing to improve performance for connections with multiple topic filtered subscriptions
+    Removed some WebSocket logging overhead for warnings when logging not enabled
+
 * Version 13.5.0 - 01 Dec 2026
     * Added exceedBehaviour parameter to RateLimitAdmission for overriding what happens when limit is triggered
     * Added Exchange and IsSupported to (I)ClientOrderBookFactory
