@@ -7,7 +7,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Deposit info
     /// </summary>
     [DebuggerDisplay("[{Timestamp}] {Quantity} {Asset,nq}")]
-    public record SharedDeposit
+    public record SharedDeposit : SharedModel
     {
         /// <summary>
         /// The id of the deposit

@@ -6,7 +6,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Deposit address info
     /// </summary>
     [DebuggerDisplay("{Asset,nq} - {Address,nq}")]
-    public record SharedDepositAddress
+    public record SharedDepositAddress : SharedModel
     {
         /// <summary>
         /// Asset the address is for

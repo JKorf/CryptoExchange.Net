@@ -3,7 +3,7 @@
     /// <summary>
     /// Leverage info
     /// </summary>
-    public record SharedLeverage
+    public record SharedLeverage : SharedModel
     {
         /// <summary>
         /// Leverage value

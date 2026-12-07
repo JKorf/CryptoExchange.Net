@@ -5,7 +5,7 @@ namespace CryptoExchange.Net.SharedApis
     /// <summary>
     /// Order book info
     /// </summary>
-    public record SharedOrderBook
+    public record SharedOrderBook : SharedModel
     {
         /// <summary>
         /// The quantity notation the order book is in, either BaseAsset or Contract

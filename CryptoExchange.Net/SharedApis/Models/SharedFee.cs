@@ -6,7 +6,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Trading fee info
     /// </summary>
     [DebuggerDisplay("{MakerFee} / {TakerFee}")]
-    public record SharedFee
+    public record SharedFee : SharedModel
     {
         /// <summary>
         /// Taker fee percentage

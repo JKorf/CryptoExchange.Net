@@ -7,7 +7,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Funding rate
     /// </summary>
     [DebuggerDisplay("[{Timestamp}] {FundingRate}")]
-    public record SharedFundingRate
+    public record SharedFundingRate : SharedModel
     {
         /// <summary>
         /// The funding rate

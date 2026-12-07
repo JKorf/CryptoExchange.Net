@@ -7,7 +7,7 @@ namespace CryptoExchange.Net.SharedApis
     /// A withdrawal record
     /// </summary>
     [DebuggerDisplay("[{Timestamp}] {Quantity} {Asset,nq}")]
-    public record SharedWithdrawal
+    public record SharedWithdrawal : SharedModel
     {
         /// <summary>
         /// The id of the withdrawal
