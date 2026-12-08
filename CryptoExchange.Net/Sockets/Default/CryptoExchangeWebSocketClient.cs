@@ -38,6 +38,8 @@ namespace CryptoExchange.Net.Sockets.Default
 
         private ClientWebSocket _socket;
         private CancellationTokenSource _ctsSource;
+        // Canceled when stop is requested; used to interrupt reconnect delays. _ctsSource can't be used as it's replaced during reconnecting
+        private readonly CancellationTokenSource _stopCts = new CancellationTokenSource();
         private Task? _processTask;
         private Task? _closeTask;
         private bool _stopRequested;
@@ -324,7 +326,7 @@ namespace CryptoExchange.Net.Sockets.Default
 
                 // Delay here to prevent very rapid looping when a connection to the server is accepted and immediately disconnected
                 var initialDelay = GetReconnectDelay();
-                await Task.Delay(initialDelay).ConfigureAwait(false);
+                await ReconnectDelayAsync(initialDelay).ConfigureAwait(false);
 
                 while (!_stopRequested)
                 {
@@ -352,7 +354,7 @@ namespace CryptoExchange.Net.Sockets.Default
                     {
                         // Delay between reconnect attempts
                         var delay = GetReconnectDelay();
-                        await Task.Delay(delay).ConfigureAwait(false);
+                        await ReconnectDelayAsync(delay).ConfigureAwait(false);
                         continue;
                     }
 
@@ -367,6 +369,18 @@ namespace CryptoExchange.Net.Sockets.Default
             }
 
             SetProcessState(ProcessState.Idle);
+        }
+
+        private async Task ReconnectDelayAsync(TimeSpan delay)
+        {
+            try
+            {
+                await Task.Delay(delay, _stopCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Stop requested while waiting; the caller loops check _stopRequested
+            }
         }
 
         private TimeSpan GetReconnectDelay()
@@ -443,6 +457,7 @@ namespace CryptoExchange.Net.Sockets.Default
         {
             await _closeSem.WaitAsync().ConfigureAwait(false);
             _stopRequested = true;
+            _stopCts.Cancel();
 
             try
             {
