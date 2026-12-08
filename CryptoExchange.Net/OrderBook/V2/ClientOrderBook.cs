@@ -27,7 +27,7 @@ namespace CryptoExchange.Net.OrderBook.V2
     /// <summary>
     /// Base for order book implementations
     /// </summary>
-    public class ClientOrderBook : Interfaces.IClientOrderBook, IAsyncDisposable
+    public class ClientOrderBook : Interfaces.IClientOrderBook
     {
 #if NET9_0_OR_GREATER
         private readonly Lock _bookLock = new Lock();
