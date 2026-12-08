@@ -50,6 +50,9 @@ namespace CryptoExchange.Net.OrderBook.V2
 
         private readonly ConcurrentQueue<object> _processQueue;
         private bool _validateChecksum;
+        /// <summary>
+        /// Whether the first update after a snapshot has been applied
+        /// </summary>
         protected bool _firstUpdateAfterSnapshotDone;
         private bool _diposed;
         /// <summary>
@@ -313,7 +316,7 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// <param name="logger">Logger to use</param>
         /// <param name="symbol">The symbol the order book is for</param>
         /// <param name="config">The book configuration</param>
-        /// <param name="bookType">The type of book this is</param>
+        /// <param name="dataType">The type of book this is</param>
         /// <param name="snapshotApi">The socket snapshot API</param>
         /// <param name="incrementalApi">The socket incremental API</param>
         /// <param name="restSnapshotApi">The REST snapshot API</param>
