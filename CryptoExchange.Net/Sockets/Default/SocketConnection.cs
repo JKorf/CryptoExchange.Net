@@ -690,19 +690,27 @@ namespace CryptoExchange.Net.Sockets.Default
         /// </summary>
         /// <param name="subscription">Subscription to close</param>
         /// <returns></returns>
-        public async Task CloseAsync(Subscription subscription)
+        public Task CloseAsync(Subscription subscription) => CloseAsync(subscription, default);
+
+        /// <summary>
+        /// Close a subscription on this connection. If all subscriptions on this connection are closed the connection gets closed as well
+        /// </summary>
+        /// <param name="subscription">Subscription to close</param>
+        /// <param name="ct">Cancellation token</param>
+        /// <returns></returns>
+        public async Task CloseAsync(Subscription subscription, CancellationToken ct)
         {
             var operationLock = GetSubscriptionOperationLock(subscription);
             if (operationLock == null)
             {
-                await CloseSubscriptionAsync(subscription).ConfigureAwait(false);
+                await CloseSubscriptionAsync(subscription, ct).ConfigureAwait(false);
                 return;
             }
 
             await operationLock.WaitAsync().ConfigureAwait(false);
             try
             {
-                await CloseSubscriptionAsync(subscription).ConfigureAwait(false);
+                await CloseSubscriptionAsync(subscription, ct).ConfigureAwait(false);
             }
             finally
             {
@@ -710,7 +718,7 @@ namespace CryptoExchange.Net.Sockets.Default
             }
         }
 
-        private async Task CloseSubscriptionAsync(Subscription subscription)
+        private async Task CloseSubscriptionAsync(Subscription subscription, CancellationToken ct)
         {
             if (subscription.Status == SubscriptionStatus.Closed)
                 return;
@@ -739,7 +747,7 @@ namespace CryptoExchange.Net.Sockets.Default
             {
                 var needUnsub = _listeners.Contains(subscription) && !shouldCloseConnection;
                 if (needUnsub && _socket.IsOpen)
-                    await UnsubscribeAsync(subscription).ConfigureAwait(false);
+                    await UnsubscribeAsync(subscription, ct).ConfigureAwait(false);
             }
             else
             {
@@ -1266,14 +1274,14 @@ namespace CryptoExchange.Net.Sockets.Default
                 if (subscription.Status == SubscriptionStatus.Subscribing)
                     subscription.Status = SubscriptionStatus.Pending;
                 if (newSubscription)
-                    await CloseSubscriptionAsync(subscription).ConfigureAwait(false);
+                    await CloseSubscriptionAsync(subscription, default).ConfigureAwait(false);
                 return WebSocketResult.Fail(ApiClient.Exchange, subQueryResult.Error!);
             }
 
             return subQueryResult;
         }
 
-        internal async Task UnsubscribeAsync(Subscription subscription)
+        internal async Task UnsubscribeAsync(Subscription subscription, CancellationToken ct = default)
         {
             if (IsCoveredByOtherSubscription(subscription))
                 return;
@@ -1282,7 +1290,7 @@ namespace CryptoExchange.Net.Sockets.Default
             if (unsubscribeRequest == null)
                 return;
 
-            await SendAndWaitQueryAsync(unsubscribeRequest).ConfigureAwait(false);
+            await SendAndWaitQueryAsync(unsubscribeRequest, ct).ConfigureAwait(false);
             subscription.HandleUnsubQueryResponse(this, unsubscribeRequest.Response);
             _logger.SubscriptionUnsubscribed(SocketId, subscription.Id);
         }
