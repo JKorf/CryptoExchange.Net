@@ -92,6 +92,11 @@ namespace CryptoExchange.Net.Objects.Sockets
         public bool RequirePermessageDeflate { get; set; } = false;
 
         /// <summary>
+        /// Whether sensitive data logging is enabled
+        /// </summary>
+        public bool LogSensitiveData { get; set; } = false;
+
+        /// <summary>
         /// ctor
         /// </summary>
         /// <param name="uri">Uri</param>

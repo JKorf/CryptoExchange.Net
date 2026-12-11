@@ -11,6 +11,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -283,7 +284,7 @@ namespace CryptoExchange.Net.Sockets.Default
                 return CallResult.Fail(new CantConnectError(e));
             }
 
-            _logger.SocketConnected(Id, Uri);
+            _logger.SocketConnected(Id);
             return CallResult.Ok();
         }
 
@@ -337,7 +338,8 @@ namespace CryptoExchange.Net.Sockets.Default
                         var reconnectUri = await task.ConfigureAwait(false);
                         if (reconnectUri != null && Parameters.Uri.ToString() != reconnectUri.ToString())
                         {
-                            _logger.SocketSetReconnectUri(Id, reconnectUri);
+                            var logUri = Parameters.LogSensitiveData ? reconnectUri.ToString() : reconnectUri.Scheme + "://" + reconnectUri.Host + "/****";
+                            _logger.SocketSetReconnectUri(Id, logUri);
                             Parameters.Uri = reconnectUri;
                         }
                     }

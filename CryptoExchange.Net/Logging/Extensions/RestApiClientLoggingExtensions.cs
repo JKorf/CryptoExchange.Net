@@ -10,7 +10,9 @@ namespace CryptoExchange.Net.Logging.Extensions
     public static class RestApiClientLoggingExtensions
     {
         private static readonly Action<ILogger, int?, int?, long, string?, string?, Exception?> _restApiErrorReceived;
+        private static readonly Action<ILogger, int?, int?, long, string?, Exception?> _restApiErrorReceivedSensitive;
         private static readonly Action<ILogger, int?, int?, long, string?, Exception?> _restApiResponseReceived;
+        private static readonly Action<ILogger, int?, int?, long, Exception?> _restApiResponseReceivedSensitive;
         private static readonly Action<ILogger, int, string, Exception?> _restApiFailedToSyncTime;
         private static readonly Action<ILogger, int, string, Exception?> _restApiNoApiCredentials;
         private static readonly Action<ILogger, int, Uri, Exception?> _restApiCreatingRequest;
@@ -18,6 +20,7 @@ namespace CryptoExchange.Net.Logging.Extensions
         private static readonly Action<ILogger, int, DateTime, Exception?> _restApiRateLimitRetry;
         private static readonly Action<ILogger, int, DateTime, Exception?> _restApiRateLimitPauseUntil;
         private static readonly Action<ILogger, int, RequestDefinition, string?, string, string, Exception?> _restApiSendRequest;
+        private static readonly Action<ILogger, int, RequestDefinition, Exception?> _restApiSendWithoutSensitiveRequest;
         private static readonly Action<ILogger, string, Exception?> _restApiCheckingCache;
         private static readonly Action<ILogger, string, Exception?> _restApiCacheHit;
         private static readonly Action<ILogger, string, Exception?> _restApiCacheNotHit;
@@ -31,10 +34,20 @@ namespace CryptoExchange.Net.Logging.Extensions
                 new EventId(4000, "RestApiErrorReceived"),
                 "[Req {RequestId}] {ResponseStatusCode} - error received in {ResponseTime}ms: {ErrorMessage}, Data: {OriginalData}");
 
+            _restApiErrorReceivedSensitive = LoggerMessage.Define<int?, int?, long, string?>(
+                LogLevel.Warning,
+                new EventId(4000, "RestApiErrorReceived"),
+                "[Req {RequestId}] {ResponseStatusCode} - error received in {ResponseTime}ms: {ErrorMessage}");
+
             _restApiResponseReceived = LoggerMessage.Define<int?, int?, long, string?>(
                 LogLevel.Debug,
                 new EventId(4001, "RestApiResponseReceived"),
                 "[Req {RequestId}] {ResponseStatusCode} - response received in {ResponseTime}ms: {OriginalData}");
+
+            _restApiResponseReceivedSensitive = LoggerMessage.Define<int?, int?, long>(
+                LogLevel.Debug,
+                new EventId(4001, "RestApiResponseReceived"),
+                "[Req {RequestId}] {ResponseStatusCode} - response received in {ResponseTime}ms");
 
             _restApiFailedToSyncTime = LoggerMessage.Define<int, string>(
                 LogLevel.Debug,
@@ -71,6 +84,11 @@ namespace CryptoExchange.Net.Logging.Extensions
                 new EventId(4008, "RestApiSendRequest"),
                 "[Req {RequestId}] sending {Definition} request with body {Body}, query parameters {Query} and headers {Headers}");
 
+            _restApiSendWithoutSensitiveRequest = LoggerMessage.Define<int, RequestDefinition>(
+                LogLevel.Debug,
+                new EventId(4008, "RestApiSendRequest"),
+                "[Req {RequestId}] sending {Definition} request");
+
             _restApiCheckingCache = LoggerMessage.Define<string>(
                 LogLevel.Trace,
                 new EventId(4009, "RestApiCheckingCache"),
@@ -100,6 +118,16 @@ namespace CryptoExchange.Net.Logging.Extensions
         public static void RestApiErrorReceived(this ILogger logger, int? requestId, HttpStatusCode? responseStatusCode, long responseTime, string? error, string? originalData, Exception? exception)
         {
             _restApiErrorReceived(logger, requestId, (int?)responseStatusCode, responseTime, error, originalData, exception);
+        }
+
+        public static void RestApiErrorReceived(this ILogger logger, int? requestId, HttpStatusCode? responseStatusCode, long responseTime, string? error, Exception? exception)
+        {
+            _restApiErrorReceivedSensitive(logger, requestId, (int?)responseStatusCode, responseTime, error, exception);
+        }
+
+        public static void RestApiResponseReceived(this ILogger logger, int? requestId, HttpStatusCode? responseStatusCode, long responseTime)
+        {
+            _restApiResponseReceivedSensitive(logger, requestId, (int?)responseStatusCode, responseTime, null);
         }
 
         public static void RestApiResponseReceived(this ILogger logger, int? requestId, HttpStatusCode? responseStatusCode, long responseTime, string? originalData)
@@ -140,6 +168,11 @@ namespace CryptoExchange.Net.Logging.Extensions
         public static void RestApiSendRequest(this ILogger logger, int requestId, RequestDefinition definition, string? body, string query, string headers)
         {
             _restApiSendRequest(logger, requestId, definition, body, query, headers, null);
+        }
+
+        public static void RestApiSendRequest(this ILogger logger, int requestId, RequestDefinition definition)
+        {
+            _restApiSendWithoutSensitiveRequest(logger, requestId, definition, null);
         }
 
         public static void CheckingCache(this ILogger logger, string key)

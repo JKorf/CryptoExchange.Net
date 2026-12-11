@@ -6,6 +6,7 @@ using CryptoExchange.Net.SharedApis;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -16,6 +17,8 @@ namespace CryptoExchange.Net.Clients
     /// </summary>
     public abstract class BaseApiClient : IDisposable, IBaseApiClient
     {
+        private const string _maskString = "[****]";
+
         /// <summary>
         /// Client name
         /// </summary>
@@ -129,6 +132,12 @@ namespace CryptoExchange.Net.Clients
         /// Get error info for a response code
         /// </summary>
         public ErrorInfo GetErrorInfo(string code, string? message = null) => ErrorMapping.GetErrorInfo(code.ToString(), message);
+
+        /// <summary>
+        /// Mask the string value if LogSensitiveData is not enabled
+        /// </summary>
+        [return: NotNullIfNotNull(nameof(value))]
+        protected internal string? MaskIfSensitiveLoggingDisabled(string? value) => value == null ? null : ClientOptions.LogSensitiveData ? value : _maskString;
 
         /// <inheritdoc />
         public async Task<TResult> WithRateLimitAdmissionAsync<TResult>(

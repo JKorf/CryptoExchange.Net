@@ -9,11 +9,11 @@ namespace CryptoExchange.Net.Logging.Extensions
         private static readonly Action<ILogger, int, Exception?> _connecting;
         private static readonly Action<ILogger, int, string, Exception?> _connectionFailed;
         private static readonly Action<ILogger, int, Exception?> _connectingCanceled;
-        private static readonly Action<ILogger, int, Uri, Exception?> _connected;
+        private static readonly Action<ILogger, int,  Exception?> _connected;
         private static readonly Action<ILogger, int, Exception?> _startingProcessing;
         private static readonly Action<ILogger, int, Exception?> _finishedProcessing;
         private static readonly Action<ILogger, int, Exception?> _attemptReconnect;
-        private static readonly Action<ILogger, int, Uri, Exception?> _setReconnectUri;
+        private static readonly Action<ILogger, int, string, Exception?> _setReconnectUri;
         private static readonly Action<ILogger, int, int, int, Exception?> _addingBytesToSendBuffer;
         private static readonly Action<ILogger, int, Exception?> _reconnectRequested;
         private static readonly Action<ILogger, int, Exception?> _closeAsyncWaitingForExistingCloseTask;
@@ -50,10 +50,10 @@ namespace CryptoExchange.Net.Logging.Extensions
                 new EventId(1001, "ConnectionFailed"),
                 "[Sckt {SocketId}] connection failed: {ErrorMessage}");
 
-            _connected = LoggerMessage.Define<int, Uri?>(
+            _connected = LoggerMessage.Define<int>(
                 LogLevel.Debug,
                 new EventId(1002, "Connected"),
-                "[Sckt {SocketId}] connected to {Uri}");
+                "[Sckt {SocketId}] connected");
 
             _startingProcessing = LoggerMessage.Define<int>(
                 LogLevel.Debug,
@@ -70,7 +70,7 @@ namespace CryptoExchange.Net.Logging.Extensions
                 new EventId(1005, "AttemptReconnect"),
                 "[Sckt {SocketId}] attempting to reconnect");
 
-            _setReconnectUri = LoggerMessage.Define<int, Uri>(
+            _setReconnectUri = LoggerMessage.Define<int, string>(
                 LogLevel.Debug,
                 new EventId(1006, "SetReconnectUri"),
                 "[Sckt {SocketId}] reconnect URI set to {ReconnectUri}");
@@ -211,9 +211,9 @@ namespace CryptoExchange.Net.Logging.Extensions
         }
 
         public static void SocketConnected(
-            this ILogger logger, int socketId, Uri uri)
+            this ILogger logger, int socketId)
         {
-            _connected(logger, socketId, uri, null);
+            _connected(logger, socketId, null);
         }
 
         public static void SocketStartingProcessing(
@@ -235,7 +235,7 @@ namespace CryptoExchange.Net.Logging.Extensions
         }
 
         public static void SocketSetReconnectUri(
-            this ILogger logger, int socketId, Uri uri)
+            this ILogger logger, int socketId, string uri)
         {
             _setReconnectUri(logger, socketId, uri, null);
         }

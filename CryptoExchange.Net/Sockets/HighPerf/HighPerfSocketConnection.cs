@@ -136,7 +136,8 @@ namespace CryptoExchange.Net.Sockets.HighPerf
             Properties = new Dictionary<string, object>();
 
             _socket = socketFactory.CreateHighPerfWebsocket(logger, parameters, _pipe.Writer);
-            _logger.SocketCreatedForAddress(_socket.Id, parameters.Uri.ToString());
+            var logUri = ApiClient.ClientOptions.LogSensitiveData ? parameters.Uri.ToString() : parameters.Uri.Scheme + "://" + parameters.Uri.Host + "/****";
+            _logger.SocketCreatedForAddress(_socket.Id, logUri);
 
             _socket.OnOpen += HandleOpenAsync;
             _socket.OnClose += HandleCloseAsync;

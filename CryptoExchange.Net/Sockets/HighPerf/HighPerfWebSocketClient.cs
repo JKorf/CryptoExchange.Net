@@ -173,7 +173,7 @@ namespace CryptoExchange.Net.Sockets.HighPerf
                 return CallResult.Fail(new CantConnectError(e));
             }
 
-            _logger.SocketConnected(Id, Uri);
+            _logger.SocketConnected(Id);
             return CallResult.Ok();
         }
 

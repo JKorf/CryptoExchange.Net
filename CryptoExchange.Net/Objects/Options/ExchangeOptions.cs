@@ -24,6 +24,11 @@ namespace CryptoExchange.Net.Objects.Options
         /// </summary>
         public bool OutputOriginalData { get; set; } = false;
         /// <summary>
+        /// If false logging will omit potentially sensitive data such as query strings, message bodies, headers and raw responses
+        /// </summary>
+        public bool LogSensitiveData { get; set; } = true;
+
+        /// <summary>
         /// A group name to use for client side rate limiting. Requests with the same group name will be counted together for rate limiting purposes. If null all requests will be counted together.
         /// </summary>
         public string? RateLimitGroup { get; set; }
