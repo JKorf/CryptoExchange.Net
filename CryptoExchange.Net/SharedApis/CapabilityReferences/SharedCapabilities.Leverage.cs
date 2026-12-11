@@ -25,6 +25,11 @@ namespace CryptoExchange.Net.SharedApis
             /// Get leverage tiers capability.
             /// </summary>
             public static SharedRestCapability<IGetLeverageTiers, IGetLeverageTiersRest> GetLeverageTiers { get; } = new();
+
+            /// <summary>
+            /// Subscribe to leverage updates capability.
+            /// </summary>
+            public static SharedCapabilityReference<ISubscribeLeverageSocket> SubscribeLeverage { get; } = new();
         }
     }
 }
