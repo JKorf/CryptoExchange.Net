@@ -117,6 +117,11 @@ Various:
   * PlatformInfo now required support environment names in the constructor
 
 ## Release notes
+* Version 13.8.0 - 15 Dec 2026
+    * Added IAsyncDisposable to TokenLease to ease usage for queries
+    * Added DateTimeSerialization.Rfc3339SecondString for Rfc3339 in seconds precision
+    * Added TryGetClientReference to LibraryHelpers
+
 * Version 13.7.0 - 11 Dec 2026
     * Added LogSensitiveData client option to mask (potentially) sensitive log values
     * Updated some log calls
