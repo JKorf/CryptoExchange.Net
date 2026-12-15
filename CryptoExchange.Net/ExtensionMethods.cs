@@ -264,13 +264,19 @@ namespace CryptoExchange.Net
         }
 
         /// <summary>
-        /// Format a string to RFC3339/ISO8601 string
+        /// Format a string to RFC3339/ISO8601 string in millisecond precision
         /// </summary>
-        /// <param name="dateTime"></param>
-        /// <returns></returns>
         public static string ToRfc3339String(this DateTime dateTime)
         {
             return dateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", DateTimeFormatInfo.InvariantInfo);
+        }
+
+        /// <summary>
+        /// Format a string to RFC3339/ISO8601 string in second precision
+        /// </summary>
+        public static string ToRfc3339SecondString(this DateTime dateTime)
+        {
+            return dateTime.ToString("yyyy-MM-dd'T'HH:mm:sszzz", DateTimeFormatInfo.InvariantInfo);
         }
 
         /// <summary>
