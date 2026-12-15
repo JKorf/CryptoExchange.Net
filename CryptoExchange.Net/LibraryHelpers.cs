@@ -164,6 +164,25 @@ namespace CryptoExchange.Net
         }
 
         /// <summary>
+        /// Get the client reference for an exchange if available
+        /// </summary>
+        public static bool TryGetClientReference(Func<string?> optionsReference, string exchange, string? topic, out string? clientReference)
+        {
+            var optionsValue = optionsReference();
+            if (!string.IsNullOrEmpty(optionsValue))
+            {
+                clientReference = optionsValue!;
+                return true;
+            }
+
+            var key = exchange;
+            if (topic != null)
+                key += "." + topic;
+
+            return _defaultClientReferences.TryGetValue(key, out clientReference);
+        }
+
+        /// <summary>
         /// Check whether an asset is a known stablecoin. Note that this is not definitive, only large known stocks are checked
         /// </summary>
         /// <param name="asset">Asset name</param>
