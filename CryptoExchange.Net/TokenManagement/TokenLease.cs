@@ -9,7 +9,7 @@ namespace CryptoExchange.Net.TokenManagement
     /// <summary>
     /// A token lease
     /// </summary>
-    public class TokenLease
+    public class TokenLease : IAsyncDisposable
     {
         private readonly TokenRegistry _registry;
         private int _released;
@@ -41,5 +41,8 @@ namespace CryptoExchange.Net.TokenManagement
 
             return _registry.ReleaseAsync(this);
         }
+
+        /// <inheritdoc />
+        public ValueTask DisposeAsync() => new ValueTask(ReleaseAsync());
     }
 }
