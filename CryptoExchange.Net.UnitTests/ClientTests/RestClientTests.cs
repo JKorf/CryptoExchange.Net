@@ -35,6 +35,60 @@ namespace CryptoExchange.Net.UnitTests.ClientTests
             Assert.That(TestHelpers.AreEqual(expected, result.Data));
         }
 
+        [TestCase("", System.Net.HttpStatusCode.OK, true, true)]
+        [TestCase("", System.Net.HttpStatusCode.OK, false, false)]
+        [TestCase("", System.Net.HttpStatusCode.BadRequest, true, false)]
+        [TestCase(" ", System.Net.HttpStatusCode.OK, true, false)]
+        [TestCase("{", System.Net.HttpStatusCode.OK, true, false)]
+        [TestCase("{\"intData\":42}", System.Net.HttpStatusCode.OK, true, true)]
+        public async Task AllowEmptyResponse_Should_OnlyAcceptEmptySuccessfulBodiesOrValidData(
+            string body, System.Net.HttpStatusCode status, bool allowEmptyResponse, bool success)
+        {
+            using var client = new TestRestClient();
+            client.ApiClient1.SetNextResponse(body, status);
+
+            var result = await client.ApiClient1.GetResponseAsync<TestObject?>(allowEmptyResponse: allowEmptyResponse);
+
+            Assert.That(result.Success, Is.EqualTo(success));
+            Assert.That(result.ResponseStatusCode, Is.EqualTo(status));
+            if (success && body.Length > 0)
+                Assert.That(result.Data?.IntData, Is.EqualTo(42));
+            else if (success)
+                Assert.That(result.Data, Is.Null);
+        }
+
+        [TestCase(null)]
+        [TestCase("custom")]
+        public void RequestDefinitionCache_Should_ReuseConfiguredDefinition(string? identifier)
+        {
+            var cache = new RequestDefinitionCache();
+            var definition = cache.GetOrCreate(HttpMethod.Get, "https://example.com", "/path", null, 0, false, allowEmptyResponse: true, identifier: identifier);
+            var cached = cache.GetOrCreate(HttpMethod.Get, "https://example.com", "/path", null, 0, false, identifier: identifier);
+
+            Assert.That(cached, Is.SameAs(definition));
+            Assert.That(cached.AllowEmptyResponse, Is.True);
+        }
+
+        [TestCase("", null)]
+        [TestCase("{\"intData\":42}", 42)]
+        public async Task AllowEmptyResponse_Should_HandleUnknownLength(string body, int? expected)
+        {
+            using var client = new TestRestClient(options => options.OutputOriginalData = false);
+            using var stream = new NonSeekableStream(System.Text.Encoding.UTF8.GetBytes(body));
+            client.ApiClient1.SetNextResponse(stream, System.Net.HttpStatusCode.OK);
+
+            var result = await client.ApiClient1.GetResponseAsync<TestObject?>(allowEmptyResponse: true);
+
+            Assert.That(result.Success, Is.True);
+            Assert.That(result.Data?.IntData, Is.EqualTo(expected));
+        }
+
+        private sealed class NonSeekableStream(byte[] data) : System.IO.MemoryStream(data)
+        {
+            public override bool CanSeek => false;
+            public override long Length => throw new NotSupportedException();
+        }
+
         [TestCase]
         public async Task ReceivingInvalidData_Should_ResultInError()
         {

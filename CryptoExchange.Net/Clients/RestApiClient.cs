@@ -568,12 +568,15 @@ namespace CryptoExchange.Net.Clients
                 responseStream = await response.GetResponseStreamAsync(cancellationToken).ConfigureAwait(false);
                 string? originalData = null;
                 var outputOriginalData = ApiOptions.OutputOriginalData ?? ClientOptions.OutputOriginalData;
-                if (outputOriginalData || MessageHandler.RequiresSeekableStream || !response.IsSuccessStatusCode)
+                var allowEmptyResponse = requestDefinition.AllowEmptyResponse && response.IsSuccessStatusCode;
+                if (outputOriginalData || MessageHandler.RequiresSeekableStream || !response.IsSuccessStatusCode
+                    || (allowEmptyResponse && !responseStream.CanSeek && response.ContentLength == null))
                 {
                     // Create a seekable stream from the response stream if:
                     // 1. We need to output the original data
                     // 2. The message handler requires a seekable stream
                     // 3. The response indicates error and we want to output (part of) the returned data
+                    // 4. We need to check for an empty body and the response length is unknown
                     responseStream = await CopyStreamAsync(responseStream).ConfigureAwait(false);
                     using var reader = new StreamReader(responseStream, Encoding.UTF8, false, 4096, true);
                     if (outputOriginalData)
@@ -624,7 +627,7 @@ namespace CryptoExchange.Net.Clients
                     return FailHttpRequest<T>(request, response, sw.Elapsed, originalData, error);
                 }
 
-                if (typeof(T) == Unit.Type)
+                if (typeof(T) == Unit.Type || (allowEmptyResponse && (responseStream.CanSeek ? responseStream.Length : response.ContentLength) == 0))
                     // Success status code and expected empty response, assume it's correct
                     return OkHttpRequest<T>(request, response, sw.Elapsed, originalData, default!);
 
