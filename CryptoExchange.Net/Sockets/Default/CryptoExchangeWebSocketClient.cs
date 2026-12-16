@@ -11,6 +11,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -38,6 +39,8 @@ namespace CryptoExchange.Net.Sockets.Default
 
         private ClientWebSocket _socket;
         private CancellationTokenSource _ctsSource;
+        // Canceled when stop is requested; used to interrupt reconnect delays. _ctsSource can't be used as it's replaced during reconnecting
+        private readonly CancellationTokenSource _stopCts = new CancellationTokenSource();
         private Task? _processTask;
         private Task? _closeTask;
         private bool _stopRequested;
@@ -281,7 +284,7 @@ namespace CryptoExchange.Net.Sockets.Default
                 return CallResult.Fail(new CantConnectError(e));
             }
 
-            _logger.SocketConnected(Id, Uri);
+            _logger.SocketConnected(Id);
             return CallResult.Ok();
         }
 
@@ -324,7 +327,7 @@ namespace CryptoExchange.Net.Sockets.Default
 
                 // Delay here to prevent very rapid looping when a connection to the server is accepted and immediately disconnected
                 var initialDelay = GetReconnectDelay();
-                await Task.Delay(initialDelay).ConfigureAwait(false);
+                await ReconnectDelayAsync(initialDelay).ConfigureAwait(false);
 
                 while (!_stopRequested)
                 {
@@ -335,7 +338,8 @@ namespace CryptoExchange.Net.Sockets.Default
                         var reconnectUri = await task.ConfigureAwait(false);
                         if (reconnectUri != null && Parameters.Uri.ToString() != reconnectUri.ToString())
                         {
-                            _logger.SocketSetReconnectUri(Id, reconnectUri);
+                            var logUri = Parameters.LogSensitiveData ? reconnectUri.ToString() : reconnectUri.Scheme + "://" + reconnectUri.Host + "/****";
+                            _logger.SocketSetReconnectUri(Id, logUri);
                             Parameters.Uri = reconnectUri;
                         }
                     }
@@ -352,7 +356,7 @@ namespace CryptoExchange.Net.Sockets.Default
                     {
                         // Delay between reconnect attempts
                         var delay = GetReconnectDelay();
-                        await Task.Delay(delay).ConfigureAwait(false);
+                        await ReconnectDelayAsync(delay).ConfigureAwait(false);
                         continue;
                     }
 
@@ -367,6 +371,18 @@ namespace CryptoExchange.Net.Sockets.Default
             }
 
             SetProcessState(ProcessState.Idle);
+        }
+
+        private async Task ReconnectDelayAsync(TimeSpan delay)
+        {
+            try
+            {
+                await Task.Delay(delay, _stopCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Stop requested while waiting; the caller loops check _stopRequested
+            }
         }
 
         private TimeSpan GetReconnectDelay()
@@ -443,6 +459,7 @@ namespace CryptoExchange.Net.Sockets.Default
         {
             await _closeSem.WaitAsync().ConfigureAwait(false);
             _stopRequested = true;
+            _stopCts.Cancel();
 
             try
             {

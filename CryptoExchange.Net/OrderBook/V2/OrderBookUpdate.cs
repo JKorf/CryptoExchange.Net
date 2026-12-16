@@ -38,12 +38,27 @@ namespace CryptoExchange.Net.OrderBook.V2
     /// <summary>
     /// Order book snapshot
     /// </summary>
-    internal class OrderBookSnapshot
+    public class OrderBookSnapshot
     {
+        /// <summary>
+        /// Local data timestamp
+        /// </summary>
         public DateTime? LocalDataTime { get; set; }
+        /// <summary>
+        /// Server data timestamp
+        /// </summary>
         public DateTime? ServerDataTime { get; set; }
+        /// <summary>
+        /// Sequence number
+        /// </summary>
         public long? SequenceNumber { get; set; }
+        /// <summary>
+        /// Bids
+        /// </summary>
         public IDictionary<decimal, decimal> Bids { get; set; } = new SortedList<decimal, decimal>();
+        /// <summary>
+        /// Asks
+        /// </summary>
         public IDictionary<decimal, decimal> Asks { get; set; } = new SortedList<decimal, decimal>();
     }
 

@@ -22,33 +22,27 @@ namespace CryptoExchange.Net.SharedApis
         /// <summary>
         /// Order book depths supported for updates
         /// </summary>
-        public int[] SupportedLimits { get; }
+        public int[] SupportedLimits => DepthSupport.SupportedDepths ?? [];
+
+        /// <summary>
+        /// Depth support
+        /// </summary>
+        public SharedDepthSupport DepthSupport { get; }
 
         /// <summary>
         /// ctor
         /// </summary>
-        public SubscribeOrderBookOptions(string exchange, bool needsAuthentication, int[] limits) : base(exchange, needsAuthentication, nameof(ISubscribeOrderBookSocket.SubscribeToOrderBookUpdatesAsync), _defaultParameterRules)
+        public SubscribeOrderBookOptions(string exchange, bool needsAuthentication, int[] limits, bool fullDepthSupported)
+            : base(exchange, needsAuthentication, nameof(ISubscribeOrderBookSocket.SubscribeToOrderBookUpdatesAsync), _defaultParameterRules)
         {
-            SupportedLimits = limits;
+            DepthSupport = new SharedDepthSupport(limits, fullDepthSupported);
         }
 
         /// <summary>
         /// Get the supported depth best matching the requested minimal depth. Note that a lower depth may be returned if there is no better alternative
         /// </summary>
-        /// <param name="minDepth">Min depth of the book</param>
-        public int? GetSupportedDepth(int? minDepth)
-        {
-            if (minDepth == null)
-                return null;
-
-            foreach (var level in SupportedLimits!)
-            {
-                if (minDepth <= level)
-                    return level;
-            }
-
-            return SupportedLimits.Last();
-        }
+        /// <param name="minDepth">Min depth of the book, or null to check for full depth support</param>
+        public int? GetSupportedDepth(int minDepth) => DepthSupport.GetSupportedDepth(minDepth);
 
         /// <summary>
         /// Validate a request

@@ -117,6 +117,28 @@ Various:
   * PlatformInfo now required support environment names in the constructor
 
 ## Release notes
+* Version 13.8.0 - 15 Dec 2026
+    * Added IAsyncDisposable to TokenLease to ease usage for queries
+    * Added DateTimeSerialization.Rfc3339SecondString for Rfc3339 in seconds precision
+    * Added TryGetClientReference to LibraryHelpers
+
+* Version 13.7.0 - 11 Dec 2026
+    * Added LogSensitiveData client option to mask (potentially) sensitive log values
+    * Updated some log calls
+    * Updated .net package dependency versions from 11.0.0 to 11.0.1 (10.0.1 to 10.0.16 for .net 8/9) to fix CVE 
+    * Moved IAsyncDisposable from ClientOrderBook to IClientOrderBook so it can be called on the interface
+    * Fixed CloseAsync call on websocket connection waiting on reconnect delay
+
+* Version 13.6.0 - 07 Dec 2026
+    Added GetSupportedDepth, DepthSupport to GetOrderBookOptions, SubscribeOrderBookOptions and SubscribeIncrementalOrderBookOptions
+    Added IGetOrderBookSocket Shared interface
+    Added SharedModel as base model for Shared API response models
+      Adds AdditionalData to each model allowing for API specific additional data
+    Updated ClientOrderBook and ClientOrderBookFactory
+    Updated WebSocket receive logic, improving multipart message performance
+    Updated WebSocket routing to improve performance for connections with multiple topic filtered subscriptions
+    Removed some WebSocket logging overhead for warnings when logging not enabled
+
 * Version 13.5.0 - 01 Dec 2026
     * Added exceedBehaviour parameter to RateLimitAdmission for overriding what happens when limit is triggered
     * Added Exchange and IsSupported to (I)ClientOrderBookFactory

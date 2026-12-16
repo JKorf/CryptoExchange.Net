@@ -7,7 +7,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Transfer info
     /// </summary>
     [DebuggerDisplay("[{Timestamp}] {Quantity} {Asset,nq} {FromAccountType} -> {ToAccountType}")]
-    public record SharedTransfer
+    public record SharedTransfer : SharedModel
     {
         /// <summary>
         /// The id of the Transfer

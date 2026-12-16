@@ -37,6 +37,7 @@ namespace CryptoExchange.Net.Logging.Extensions
         private static readonly Action<ILogger, int, string, Exception?> _sendingPeriodic;
         private static readonly Action<ILogger, int, string, string, Exception?> _periodicSendFailed;
         private static readonly Action<ILogger, int, int, string, Exception?> _sendingData;
+        private static readonly Action<ILogger, int, int, long, Exception?> _sendingDataSensitive;
         private static readonly Action<ILogger, int, string, string, string, Exception?> _receivedMessageNotMatchedToAnyListener;
         private static readonly Action<ILogger, int, int, int, Exception?> _sendingByteData;
 
@@ -176,6 +177,11 @@ namespace CryptoExchange.Net.Logging.Extensions
                 LogLevel.Trace,
                 new EventId(2028, "SendingData"),
                 "[Sckt {SocketId}] [Req {RequestId}] sending message: {Data}");
+
+            _sendingDataSensitive = LoggerMessage.Define<int, int, long>(
+                LogLevel.Trace,
+                new EventId(2028, "SendingData"),
+                "[Sckt {SocketId}] [Req {RequestId}] sending message of {Length} bytes");
 
             _receivedMessageNotMatchedToAnyListener = LoggerMessage.Define<int, string, string, string>(
                 LogLevel.Warning,
@@ -324,6 +330,11 @@ namespace CryptoExchange.Net.Logging.Extensions
         public static void SendingData(this ILogger logger, int socketId, int requestId, string data)
         {
             _sendingData(logger, socketId, requestId, data, null);
+        }
+
+        public static void SendingDataSensitive(this ILogger logger, int socketId, int requestId, long length)
+        {
+            _sendingDataSensitive(logger, socketId, requestId, length, null);
         }
 
         public static void ReceivedMessageNotMatchedToAnyListener(this ILogger logger, int socketId, string typeIdentifier, string topicFilter, string topicFilters)

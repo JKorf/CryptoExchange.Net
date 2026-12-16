@@ -258,16 +258,17 @@ namespace CryptoExchange.Net.Clients
             if (ShouldCache(definition))
             {
                 cacheKey = GetCacheKey(definition, uriParameters);
-                _logger.CheckingCache(cacheKey);
+                var logKey = MaskIfSensitiveLoggingDisabled(cacheKey);
+                _logger.CheckingCache(logKey);
                 var cachedValue = _cache.Get(cacheKey, ClientOptions.CachingMaxAge);
                 if (cachedValue != null)
                 {
-                    _logger.CacheHit(cacheKey);
+                    _logger.CacheHit(logKey);
                     var original = (HttpResult<T>)cachedValue;
                     return original with { DataSource = ResultDataSource.Cache };
                 }
 
-                _logger.CacheNotHit(cacheKey);
+                _logger.CacheNotHit(logKey);
             }
 
             int currentTry = 0;
@@ -294,23 +295,16 @@ namespace CryptoExchange.Net.Clients
                     bodyParameters,
                     additionalHeaders);
 
-                if (_logger.IsEnabled(LogLevel.Debug))
-                    _logger.RestApiSendRequest(request.RequestId, definition, request.Content, string.IsNullOrEmpty(request.Uri.Query) ? "-" : request.Uri.Query, string.Join(", ", request.GetHeaders().Select(h => h.Key + $"=[{string.Join(",", h.Value)}]")));
+                LogRequestSend(requestId, definition, request);
                 TotalRequestsMade++;
 
                 var result = await GetResponseAsync2<T>(definition, request, definition.RateLimitGate, cancellationToken).ConfigureAwait(false);
                 if (result.Error is not CancellationRequestedError)
                 {
-                    var originalData = OutputOriginalData ? result.OriginalData : "[Data only available when OutputOriginal = true]";
                     if (!result.Success)
-                    {
-                        _logger.RestApiErrorReceived(result.RequestId, result.ResponseStatusCode, (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds), result.Error?.ToString(), originalData, result.Error?.Exception);
-                    }
+                        LogErrorReceived(result);
                     else
-                    {
-                        if (_logger.IsEnabled(LogLevel.Debug))
-                            _logger.RestApiResponseReceived(result.RequestId, result.ResponseStatusCode, (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds), originalData);
-                    }
+                        LogResponseReceived(result);
                 }
                 else
                 {
@@ -329,6 +323,75 @@ namespace CryptoExchange.Net.Clients
                 return result;
             }
         }
+
+        #region Logging
+        private void LogResponseReceived(HttpResult result)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                if (!ClientOptions.LogSensitiveData)
+                {
+                    _logger.RestApiResponseReceived(
+                        result.RequestId,
+                        result.ResponseStatusCode,
+                        (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds));
+                }
+                else
+                {
+                    _logger.RestApiResponseReceived(
+                        result.RequestId,
+                        result.ResponseStatusCode,
+                        (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds),
+                        result.OriginalData);
+                }
+            }
+        }
+
+        private void LogErrorReceived(HttpResult result)
+        {
+            if (ClientOptions.LogSensitiveData)
+            {
+                _logger.RestApiErrorReceived(
+                    result.RequestId,
+                    result.ResponseStatusCode,
+                    (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds),
+                    result.Error?.ToString(),
+                    result.OriginalData,
+                    result.Error?.Exception);
+            }
+            else
+            {
+                _logger.RestApiErrorReceived(
+                    result.RequestId,
+                    result.ResponseStatusCode,
+                    (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds),
+                    result.Error?.ToString(),
+                    result.Error?.Exception);
+            }
+        }
+
+        private void LogRequestSend(int requestId, RequestDefinition definition, IRequest request)
+        {
+            if (!_logger.IsEnabled(LogLevel.Debug))
+                return;
+
+            if (!ClientOptions.LogSensitiveData)
+            {
+                _logger.RestApiSendRequest(
+                    request.RequestId,
+                    definition);
+            }
+            else
+            {
+                _logger.RestApiSendRequest(
+                    request.RequestId,
+                    definition,
+                    request.Content,
+                    string.IsNullOrEmpty(request.Uri.Query) ? "-" : request.Uri.Query,
+                    string.Join(", ", request.GetHeaders().Select(h => h.Key + $"=[{string.Join(",", h.Value)}]")));
+            }
+        }
+        #endregion
 
         /// <summary>
         /// Check rate limits for the request

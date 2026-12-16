@@ -23,6 +23,11 @@ namespace CryptoExchange.Net.Sockets.Default.Routing
         public bool MultipleReaders { get; set; } = false;
 
         /// <summary>
+        /// Whether the topic filter contains a sensitive value such as an API key
+        /// </summary>
+        public bool SensitiveTopicFilter { get; set; } = false;
+
+        /// <summary>
         /// Deserialization type
         /// </summary>
         public abstract Type DeserializationType { get; }

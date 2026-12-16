@@ -11,13 +11,16 @@ namespace CryptoExchange.Net.OrderBook.V2.Interfaces
     /// <summary>
     /// Client order book
     /// </summary>
-    public interface IClientOrderBook
+    public interface IClientOrderBook : IAsyncDisposable
     {
         /// <summary>
         /// The exchange the book is for
         /// </summary>
         string Exchange { get; }
-
+        /// <summary>
+        /// The underlying data stream type
+        /// </summary>
+        BookDataType DataType { get; }
         /// <summary>
         /// The status of the order book
         /// </summary>

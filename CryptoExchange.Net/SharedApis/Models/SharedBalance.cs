@@ -6,7 +6,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Balance info
     /// </summary>
     [DebuggerDisplay("{Available} {Asset, nq}")]
-    public record SharedBalance
+    public record SharedBalance : SharedModel
     {
         /// <summary>
         /// Trading modes the balance is for
