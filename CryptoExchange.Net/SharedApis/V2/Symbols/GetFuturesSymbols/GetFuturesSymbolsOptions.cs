@@ -13,14 +13,14 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Retrieve supported futures symbols and their trading rules";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<GetSymbolsRequest>.Optional(x => x.TradingMode, "Filter the symbols by trading mode", TradingMode.PerpetualLinear),
             RequestParameterRule<GetSymbolsRequest>.Optional(x => x.BaseAssetType, "Filter by base asset type", SharedAssetType.Crypto),
             RequestParameterRule<GetSymbolsRequest>.Optional(x => x.BaseAssetSubType, "Filter by base asset subtype", SharedAssetSubType.StableCoin),
             RequestParameterRule<GetSymbolsRequest>.Optional(x => x.QuoteAssetType, "Filter by quote asset type", SharedAssetType.Crypto),
             RequestParameterRule<GetSymbolsRequest>.Optional(x => x.QuoteAssetSubType, "Filter by quote asset subtype", SharedAssetSubType.StableCoin),
-        };
+        ]);
 
         /// <summary>
         /// ctor

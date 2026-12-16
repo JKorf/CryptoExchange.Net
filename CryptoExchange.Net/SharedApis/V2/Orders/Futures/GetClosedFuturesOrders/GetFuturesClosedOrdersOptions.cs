@@ -12,14 +12,14 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Retrieve closed futures orders";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<GetClosedOrdersRequest>.Required(x => x.Symbol, "The symbol to retrieve closed orders for", new SharedSymbol(TradingMode.PerpetualLinear, "ETH", "USDT")),
             RequestParameterRule<GetClosedOrdersRequest>.Optional(x => x.StartTime, "Filter the result set by start time", DateTime.UtcNow.AddDays(-1)),
             RequestParameterRule<GetClosedOrdersRequest>.Optional(x => x.EndTime, "Filter the result set by end time", DateTime.UtcNow.AddHours(-1)),
             RequestParameterRule<GetClosedOrdersRequest>.Optional(x => x.Limit, "Limit the result set to a maximum number of items", 100),
             RequestParameterRule<GetClosedOrdersRequest>.Optional(x => x.Direction, "The direction in which to retrieve the results", DataDirection.Descending),
-        };
+        ]);
 
         /// <summary>
         /// ctor

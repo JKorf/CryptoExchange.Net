@@ -19,14 +19,13 @@ namespace CryptoExchange.Net.SharedApis
         /// Request parameter rules for the capability. The rules differ per exchange API and can be used to
         /// dynamically discover and adjust the request parameters for a capability.
         /// </summary>
-        public RequestParameterDescription[] RequestParameterRules { get; private set; } = [];
+        public IReadOnlyList<RequestParameterDescription> RequestParameterRules { get; private set; }
         /// <summary>
         /// Exchange parameter rules for the capability. These are parameters specific to the exchange API and
         /// must be provided in the request via the ExchangeParameters property of the request object.
         /// </summary>
         public ExchangeParameterDescription[] ExchangeParameterRules { get; set; } = [];
 
-        private readonly RequestParameterDescription[] _defaultParameterRules;
         private readonly TradingMode[]? _applicableTradingModes;
 
 
@@ -95,7 +94,7 @@ namespace CryptoExchange.Net.SharedApis
         {
             init
             {
-                RequestParameterRules = CombineParameters(_defaultParameterRules, value);
+                RequestParameterRules = CombineParameters(RequestParameterRules, value);
             }
         }
         /// <summary>
@@ -127,13 +126,8 @@ namespace CryptoExchange.Net.SharedApis
             OperationName = operationName;
             NeedsAuthentication = needAuthentication;
 
-            _defaultParameterRules = defaultParameterRules
-                .Select(x => x.WithSupport(x.DefaultSupport))
-                .ToArray();
-
-            RequestParameterRules = CombineParameters(
-                _defaultParameterRules,
-                Array.Empty<RequestParameterRuleOverride>());
+            RequestParameterRules = defaultParameterRules as DefaultParameterRules
+                ?? new DefaultParameterRules(defaultParameterRules.ToArray());
 
             _applicableTradingModes = applicableTradingModes?.Distinct().ToArray();
         }
@@ -149,18 +143,18 @@ namespace CryptoExchange.Net.SharedApis
             SupportedTradingModes = supportedModes.Distinct().ToArray();
         }
 
-        private RequestParameterDescription[] CombineParameters(
-            RequestParameterDescription[] defaultParameters,
-            IEnumerable<RequestParameterRuleOverride> overrideParameters
-            )
+        private static IReadOnlyList<RequestParameterDescription> CombineParameters(
+            IReadOnlyList<RequestParameterDescription> defaultParameters,
+            RequestParameterRuleOverride[] overrideParameters)
         {
-            var result = defaultParameters
-                .Select(x => x.WithSupport(x.DefaultSupport))
-                .ToList();
+            if (overrideParameters.Length == 0)
+                return defaultParameters;
+
+            var result = defaultParameters.ToArray();
 
             foreach (var item in overrideParameters)
             {
-                var index = result.FindIndex(
+                var index = Array.FindIndex(result,
                     x => x.Name == item.ParameterName);
 
                 if (index == -1)
@@ -173,7 +167,7 @@ namespace CryptoExchange.Net.SharedApis
                 result[index] = result[index].WithOverride(item);
             }
 
-            return result.ToArray();
+            return Array.AsReadOnly(result);
         }
 
         /// <summary>
@@ -197,7 +191,7 @@ namespace CryptoExchange.Net.SharedApis
                     || param.Aliases.Any(x => ExchangeParameters.HasValue(exchangeParameters, Exchange, x, param.ValueType));
                 if (!hasValue)
                 {
-                    if (param.Aliases.Length == 0)
+                    if (param.Aliases.Count == 0)
                         return ArgumentError.Invalid(param.Name, $"Exchange parameter `{param.Name}` for exchange `{Exchange}` should be provided. Example: {param.ExampleValue}");
                     else
                         return ArgumentError.Invalid(string.Join("/", [param.Name, .. param.Aliases]), $"One of exchange parameters `{string.Join(", ", [param.Name, .. param.Aliases])}` for exchange `{Exchange}` should be provided. Example: {param.ExampleValue}");
@@ -224,7 +218,7 @@ namespace CryptoExchange.Net.SharedApis
                 sb.Append("  Notes:                          ");
                 sb.AppendLine(RequestNotes);
             }
-            if (RequestParameterRules.Any())
+            if (RequestParameterRules.Count != 0)
             {
                 sb.AppendLine($"  Request parameters:");
                 foreach (var param in RequestParameterRules)
@@ -285,8 +279,9 @@ namespace CryptoExchange.Net.SharedApis
             if (NeedsAuthentication && !client.Authenticated)
                 return new NoApiCredentialsError();
 
-            foreach (var param in RequestParameterRules)
+            for (var i = 0; i < RequestParameterRules.Count; i++)
             {
+                var param = RequestParameterRules[i];
                 var property = _requestProperties.Single(x => x.Name == param.Name);
                 var value = property.GetValue(request);
 
