@@ -94,16 +94,14 @@ namespace CryptoExchange.Net
 
         private static Dictionary<string, string> _defaultClientReferences = new Dictionary<string, string>()
         {
+            { "Backpack", "cad49397-e8f9-4b3b-b70f-100e33562a84" },
             { "Binance.Spot", "x-VICEW9VV" },
             { "Binance.Futures", "x-d63tKbx3" },
             { "BingX", "easytrading" },
             { "Bitfinex", "kCCe-CNBO" },
             { "Bitget", "6x21p" },
-            { "BitMart", "EASYTRADING0001" },
-            { "BitMEX", "Sent from JKorf" },
             { "BloFin", "5c07cf695885c282" },
             { "Bybit", "Zx000356" },
-            { "CoinEx", "x-147866029-" },
             { "GateIo", "copytraderpw" },
             { "HTX", "AA1ef14811" },
             { "Kucoin.FuturesName", "Easytradingfutures" },
