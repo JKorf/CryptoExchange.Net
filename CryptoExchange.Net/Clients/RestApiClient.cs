@@ -801,10 +801,15 @@ namespace CryptoExchange.Net.Clients
                 // Time syncing not enabled
                 return;
 
+            var lastUpdateTime = TimeOffsetManager.GetRestLastUpdateTime(ClientName);
+            if (DateTime.UtcNow - lastUpdateTime < (ApiOptions.TimestampRecalculationInterval ?? ClientOptions.TimestampRecalculationInterval))
+                // Time syncing was recently done
+                return;
+
             await TimeOffsetManager.EnterAsync(ClientName).ConfigureAwait(false);
             try
             {
-                var lastUpdateTime = TimeOffsetManager.GetRestLastUpdateTime(ClientName);
+                lastUpdateTime = TimeOffsetManager.GetRestLastUpdateTime(ClientName);
                 if (DateTime.UtcNow - lastUpdateTime < (ApiOptions.TimestampRecalculationInterval ?? ClientOptions.TimestampRecalculationInterval))
                     // Time syncing was recently done
                     return;
