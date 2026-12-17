@@ -117,6 +117,11 @@ Various:
   * PlatformInfo now required support environment names in the constructor
 
 ## Release notes
+* Version 13.9.0 - 17 Dec 2026
+    * Added AllowEmptyResponse in RequestDefinition to allow either a json or empty response
+    * Added Rest time offset check before semaphore to skip locking
+    * Updated Shared API parameters/description initialization to reduce memory overhead
+
 * Version 13.8.0 - 15 Dec 2026
     * Added IAsyncDisposable to TokenLease to ease usage for queries
     * Added DateTimeSerialization.Rfc3339SecondString for Rfc3339 in seconds precision
