@@ -12,10 +12,10 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Retrieve the index prices for all futures symbols";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<GetAllIndexPricesRequest>.Optional(x => x.TradingMode, "Filter the index prices by trading mode", TradingMode.PerpetualLinear),
-        };
+        ]);
 
         /// <summary>
         /// ctor

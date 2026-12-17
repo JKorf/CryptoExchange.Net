@@ -12,10 +12,10 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Subscribe to user trade updates";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<SubscribeUserTradeRequest>.Optional(x => x.TradingMode, "Filter user trade updates by trading mode", TradingMode.Spot),
-        };
+        ]);
 
         /// <summary>
         /// ctor

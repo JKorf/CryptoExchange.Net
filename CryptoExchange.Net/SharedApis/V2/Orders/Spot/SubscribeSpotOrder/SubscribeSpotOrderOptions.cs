@@ -12,7 +12,7 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Subscribe to spot order updates";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = [];
+        private static readonly DefaultParameterRules _defaultParameterRules = new([]);
 
         /// <summary>
         /// ctor

@@ -11,6 +11,46 @@ namespace CryptoExchange.Net.UnitTests
     internal class SharedParametersTests
     {
         [Test]
+        public void OverridesOnlyReplaceAffectedRules()
+        {
+            var defaults = new GetDepositHistoryOptions("A", true, true, true, 100).RequestParameterRules;
+            var empty = new GetDepositHistoryOptions("B", true, true, true, 100) { ParameterRuleOverrides = [] };
+            var custom = new GetDepositHistoryOptions("C", true, true, true, 100)
+            {
+                ParameterRuleOverrides = [new(nameof(GetDepositsRequest.Asset), RequestParameterSupport.Required, "Custom")]
+            };
+
+            Assert.That(empty.RequestParameterRules, Is.SameAs(defaults));
+            var asset = defaults.Single(x => x.Name == nameof(GetDepositsRequest.Asset));
+            var changed = custom.RequestParameterRules.Single(x => x.Name == asset.Name);
+            Assert.That(asset.Support, Is.EqualTo(RequestParameterSupport.Optional));
+            Assert.That(changed.DefaultSupport, Is.EqualTo(asset.Support));
+            Assert.That(changed.Support, Is.EqualTo(RequestParameterSupport.Required));
+            Assert.That(changed.Description, Is.EqualTo("Custom"));
+            foreach (var rule in defaults.Where(x => x != asset))
+                Assert.That(custom.RequestParameterRules.Single(x => x.Name == rule.Name), Is.SameAs(rule));
+
+            Assert.Throws<NotSupportedException>(() => ((IList<RequestParameterDescription>)defaults)[0] = changed);
+            Assert.Throws<ArgumentException>(() => new GetAssetOptions("A", true)
+            {
+                ParameterRuleOverrides = [new("Unknown", RequestParameterSupport.Required)]
+            });
+        }
+
+        [Test]
+        public void MutableExampleValuesAreIsolated()
+        {
+            var symbols = new[] { new SharedSymbol(TradingMode.Spot, "ETH", "USDT") };
+            var rule = new RequestParameterDescription(RequestParameterSupport.Optional,
+                "Symbols", typeof(SharedSymbol[]), "Symbols", symbols);
+            symbols[0].BaseAsset = "BTC";
+            var example = (SharedSymbol[])rule.ExampleValue;
+            Assert.That(example[0].BaseAsset, Is.EqualTo("ETH"));
+            example[0].BaseAsset = "SOL";
+            Assert.That(((SharedSymbol[])rule.ExampleValue)[0].BaseAsset, Is.EqualTo("ETH"));
+        }
+
+        [Test]
         public void AllSharedAPIOptions_ShouldListAllDefaultParametersInRequestParameterRules()
         {
             var failures = new List<string>();
@@ -43,7 +83,7 @@ namespace CryptoExchange.Net.UnitTests
                     continue;
                 }
 
-                var rules = (RequestParameterDescription[]?)defaultRulesField.GetValue(null);
+                var rules = (IReadOnlyList<RequestParameterDescription>?)defaultRulesField.GetValue(null);
                 if (rules == null)
                 {
                     failures.Add($"{optionsType.Name}: _defaultParameterRules is null");

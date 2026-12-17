@@ -13,7 +13,7 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Cancel all Futures orders";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = [];
+        private static readonly DefaultParameterRules _defaultParameterRules = new([]);
 
         /// <summary>
         /// ctor

@@ -1,8 +1,16 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 
 namespace CryptoExchange.Net.SharedApis
 {
+    // Only static capability declarations transfer ownership of their arrays directly.
+    internal sealed class DefaultParameterRules : ReadOnlyCollection<RequestParameterDescription>
+    {
+        internal DefaultParameterRules(RequestParameterDescription[] rules) : base(rules) { }
+    }
+
     /// <summary>
     /// Parameter description
     /// </summary>
@@ -11,23 +19,43 @@ namespace CryptoExchange.Net.SharedApis
         /// <summary>
         /// Name of the parameter
         /// </summary>
-        public string Name { get; set; }
+        public string Name { get; }
         /// <summary>
         /// Alternative names for the parameter.
         /// </summary>
-        public string[] Aliases { get; set; } = [];
+        public IReadOnlyList<string> Aliases { get; } = [];
         /// <summary>
         /// Type of the value
         /// </summary>
-        public Type ValueType { get; set; }
+        public Type ValueType { get; }
         /// <summary>
         /// Parameter description
         /// </summary>
-        public string Description { get; set; }
+        public string Description { get; }
         /// <summary>
         /// Example value
         /// </summary>
-        public object ExampleValue { get; set; }
+        public object ExampleValue => CopyExample(_exampleValue);
+
+        private readonly object _exampleValue;
+
+        private protected ParameterDescription(ParameterDescription source, string description)
+        {
+            Name = source.Name;
+            Aliases = source.Aliases;
+            ValueType = source.ValueType;
+            Description = description;
+            _exampleValue = source._exampleValue;
+        }
+
+        private static object CopyExample(object value) => value switch
+        {
+            SharedSymbol symbol => symbol with { },
+            SharedSymbol[] symbols => symbols.Select(x => x with { }).ToArray(),
+            SharedQuantityReference quantity => quantity with { },
+            Array array => array.Clone(),
+            _ => value
+        };
 
         /// <summary>
         /// Names of the parameter
@@ -47,7 +75,7 @@ namespace CryptoExchange.Net.SharedApis
             Name = parameterName;
             ValueType = valueType;
             Description = description;
-            ExampleValue = exampleValue;
+            _exampleValue = CopyExample(exampleValue);
         }
 
         /// <summary>
@@ -56,10 +84,10 @@ namespace CryptoExchange.Net.SharedApis
         public ParameterDescription(string parameterName, string[] aliases, Type valueType, string description, object exampleValue)
         {
             Name = parameterName;
-            Aliases = aliases;
+            Aliases = Array.AsReadOnly(aliases.ToArray());
             ValueType = valueType;
             Description = description;
-            ExampleValue = exampleValue;
+            _exampleValue = CopyExample(exampleValue);
         }
 
         /// <inheritdoc />
@@ -72,7 +100,7 @@ namespace CryptoExchange.Net.SharedApis
     /// <summary>
     /// Request parameter description
     /// </summary>
-    public class RequestParameterDescription : ParameterDescription
+    public sealed class RequestParameterDescription : ParameterDescription
     {
         /// <summary>
         /// Status defined by the shared request contract.
@@ -99,38 +127,16 @@ namespace CryptoExchange.Net.SharedApis
             DefaultSupport = support;
         }
 
-        private RequestParameterDescription(
-            RequestParameterSupport defaultSupport,
-            RequestParameterSupport support,
-            string parameterName,
-            Type valueType,
-            string description,
-            object exampleValue)
-            : base(parameterName, valueType, description, exampleValue)
+        private RequestParameterDescription(RequestParameterDescription source, RequestParameterRuleOverride parameterOverride)
+            : base(source, parameterOverride.Description ?? source.Description)
         {
-            DefaultSupport = defaultSupport;
-            Support = support;
+            DefaultSupport = source.DefaultSupport;
+            Support = parameterOverride.Support;
         }
-
-        internal RequestParameterDescription WithSupport(
-            RequestParameterSupport support)
-            => new(
-                DefaultSupport,
-                support,
-                Name,
-                ValueType,
-                Description,
-                ExampleValue);
 
         internal RequestParameterDescription WithOverride(
             RequestParameterRuleOverride parameterOverride)
-            => new(
-                DefaultSupport,
-                parameterOverride.Support,
-                Name,
-                ValueType,
-                parameterOverride.Description ?? Description,
-                ExampleValue);
+            => new(this, parameterOverride);
 
         /// <inheritdoc />
         public override string ToString()
