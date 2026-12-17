@@ -382,6 +382,9 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                     if (item is SharedSymbolModel symbolModel)
                     {
                         if (symbolModel.SharedSymbol == null)
+                            symbolModel.SharedSymbol = await _symbolTracker.GetSymbolAsync(symbolModel.Symbol, _cts?.Token ?? default).ConfigureAwait(false);
+
+                        if (symbolModel.SharedSymbol == null)
                         {
                             toRemove ??= new List<T>();
                             toRemove.Add(item);
