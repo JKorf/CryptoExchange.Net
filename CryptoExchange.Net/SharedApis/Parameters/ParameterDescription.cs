@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 
@@ -19,43 +18,23 @@ namespace CryptoExchange.Net.SharedApis
         /// <summary>
         /// Name of the parameter
         /// </summary>
-        public string Name { get; }
+        public string Name { get; set; }
         /// <summary>
         /// Alternative names for the parameter.
         /// </summary>
-        public IReadOnlyList<string> Aliases { get; } = [];
+        public string[] Aliases { get; set; } = [];
         /// <summary>
         /// Type of the value
         /// </summary>
-        public Type ValueType { get; }
+        public Type ValueType { get; set; }
         /// <summary>
         /// Parameter description
         /// </summary>
-        public string Description { get; }
+        public string Description { get; set; }
         /// <summary>
         /// Example value
         /// </summary>
-        public object ExampleValue => CopyExample(_exampleValue);
-
-        private readonly object _exampleValue;
-
-        private protected ParameterDescription(ParameterDescription source, string description)
-        {
-            Name = source.Name;
-            Aliases = source.Aliases;
-            ValueType = source.ValueType;
-            Description = description;
-            _exampleValue = source._exampleValue;
-        }
-
-        private static object CopyExample(object value) => value switch
-        {
-            SharedSymbol symbol => symbol with { },
-            SharedSymbol[] symbols => symbols.Select(x => x with { }).ToArray(),
-            SharedQuantityReference quantity => quantity with { },
-            Array array => array.Clone(),
-            _ => value
-        };
+        public object ExampleValue { get; set; }
 
         /// <summary>
         /// Names of the parameter
@@ -75,7 +54,7 @@ namespace CryptoExchange.Net.SharedApis
             Name = parameterName;
             ValueType = valueType;
             Description = description;
-            _exampleValue = CopyExample(exampleValue);
+            ExampleValue = exampleValue;
         }
 
         /// <summary>
@@ -84,10 +63,10 @@ namespace CryptoExchange.Net.SharedApis
         public ParameterDescription(string parameterName, string[] aliases, Type valueType, string description, object exampleValue)
         {
             Name = parameterName;
-            Aliases = Array.AsReadOnly(aliases.ToArray());
+            Aliases = aliases;
             ValueType = valueType;
             Description = description;
-            _exampleValue = CopyExample(exampleValue);
+            ExampleValue = exampleValue;
         }
 
         /// <inheritdoc />
@@ -100,7 +79,7 @@ namespace CryptoExchange.Net.SharedApis
     /// <summary>
     /// Request parameter description
     /// </summary>
-    public sealed class RequestParameterDescription : ParameterDescription
+    public class RequestParameterDescription : ParameterDescription
     {
         /// <summary>
         /// Status defined by the shared request contract.
@@ -128,10 +107,25 @@ namespace CryptoExchange.Net.SharedApis
         }
 
         private RequestParameterDescription(RequestParameterDescription source, RequestParameterRuleOverride parameterOverride)
-            : base(source, parameterOverride.Description ?? source.Description)
+            : base(source.Name, source.Aliases, source.ValueType, parameterOverride.Description ?? source.Description, source.ExampleValue)
         {
             DefaultSupport = source.DefaultSupport;
             Support = parameterOverride.Support;
+        }
+
+        internal RequestParameterDescription Copy()
+        {
+            var copy = (RequestParameterDescription)MemberwiseClone();
+            copy.Aliases = Aliases.ToArray();
+            copy.ExampleValue = ExampleValue switch
+            {
+                SharedSymbol symbol => symbol with { },
+                SharedSymbol[] symbols => symbols.Select(x => x with { }).ToArray(),
+                SharedQuantityReference quantity => quantity with { },
+                Array array => array.Clone(),
+                _ => ExampleValue
+            };
+            return copy;
         }
 
         internal RequestParameterDescription WithOverride(

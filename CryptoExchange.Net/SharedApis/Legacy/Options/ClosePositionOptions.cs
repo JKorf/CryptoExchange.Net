@@ -47,9 +47,10 @@ namespace CryptoExchange.Net.SharedApis
             if (NeedsAuthentication && !client.Authenticated)
                 return new NoApiCredentialsError();
 
-            for (var i = 0; i < RequestParameterRules.Count; i++)
+            var rules = ParameterRules;
+            for (var i = 0; i < rules.Count; i++)
             {
-                var param = RequestParameterRules[i];
+                var param = rules[i];
                 var property = _requestProperties.Single(x => x.Name == param.Name);
                 var value = property.GetValue(request);
 
