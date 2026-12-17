@@ -3,6 +3,9 @@
 Web3 utilities for CryptoExchange.Net implementations.
 
 ## Release notes
+* Version 13.1.0 - 17 Dec 2026
+    * Updated minimal reference CryptoExchange.Net version to 13.7.0 to fix CVEs
+
 * Version 13.0.0 - 03 Nov 2026
     * Initial release
 
