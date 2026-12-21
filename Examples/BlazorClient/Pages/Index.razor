@@ -3,11 +3,13 @@
 @using Bitunix.Net.Interfaces.Clients
 @inject IAsterRestClient asterClient
 @inject IBinanceRestClient binanceClient
+@inject IBackpackRestClient backpackClient
 @inject IBingXRestClient bingXClient
 @inject IBitfinexRestClient bitfinexClient
 @inject IBitgetRestClient bitgetClient
 @inject IBitstampRestClient bitstampClient
 @inject IBitunixRestClient bitunixClient
+@inject IBitvavoRestClient bitvavoClient
 @inject IBloFinRestClient bloFinClient
 @inject IBybitRestClient bybitClient
 @inject ICoinbaseRestClient coinbaseClient
@@ -44,6 +46,7 @@
     {
         var asterTask = asterClient.SpotV3Api.ExchangeData.GetTickerAsync("BTCUSDT");
         var binanceTask = binanceClient.SpotApi.ExchangeData.GetTickerAsync("BTCUSDT");
+        var backpackTask = backpackClient.ExchangeApi.ExchangeData.GetTickerAsync("BTC_USDC");
         var bingXTask = bingXClient.SpotApi.ExchangeData.GetTickersAsync("BTC-USDT");
         var bitfinexTask = bitfinexClient.ExchangeApi.ExchangeData.GetTickerAsync("tBTCUSD");
         var bitgetTask = bitgetClient.SpotApiV2.ExchangeData.GetTickersAsync("BTCUSDT");
@@ -79,6 +82,9 @@
 
         if (binanceTask.Result.Success)
             _prices.Add("Binance", binanceTask.Result.Data.LastPrice);
+
+        if (backpackTask.Result.Success)
+            _prices.Add("Backpack", backpackTask.Result.Data.LastPrice ?? 0);
 
         if (bingXTask.Result.Success)
             _prices.Add("BingX", bingXTask.Result.Data.First().LastPrice);

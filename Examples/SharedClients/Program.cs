@@ -1,27 +1,28 @@
 using Binance.Net.Clients;
-using BitMart.Net.Clients;
+using Backpack.Net.Clients;
 using CryptoExchange.Net.Objects.Sockets;
 using CryptoExchange.Net.SharedApis;
 using OKX.Net.Clients;
 
-var symbol = new SharedSymbol(TradingMode.Spot, "ETH", "USDT");
+var symbolUsdt = new SharedSymbol(TradingMode.Spot, "ETH", "USDT");
+var symbolUsdc = new SharedSymbol(TradingMode.Spot, "ETH", "USDC");
 using var binanceRest = new BinanceRestClient();
 var binanceSpotRestClient = binanceRest.SpotApi.SharedApi;
 using var okxRest = new OKXRestClient();
 var okxSpotRestClient = okxRest.UnifiedApi.SharedApi;
-using var bitmartRest = new BitMartRestClient();
-var bitmartSpotRestClient = bitmartRest.SpotApi.SharedApi;
+using var backpackRest = new BackpackRestClient();
+var backpackSpotRestClient = backpackRest.ExchangeApi.SharedApi;
 
 using var binanceSocket = new BinanceSocketClient();
 var binanceSpotSocketClient = binanceSocket.SpotApi.SharedApi;
 using var okxSocket = new OKXSocketClient();
 var okxSpotSocketClient = okxSocket.UnifiedApi.SharedApi;
-using var bitmartSocket = new BitMartSocketClient();
-var bitmartSpotSocketClient = bitmartSocket.SpotApi.SharedApi;
+using var backpackSocket = new BackpackSocketClient();
+var backpackSpotSocketClient = backpackSocket.ExchangeApi.SharedApi;
 
-await GetLastTradePriceAsync(binanceSpotRestClient, symbol);
-await GetLastTradePriceAsync(okxSpotRestClient, symbol);
-await GetLastTradePriceAsync(bitmartSpotRestClient, symbol);
+await GetLastTradePriceAsync(binanceSpotRestClient, symbolUsdt);
+await GetLastTradePriceAsync(okxSpotRestClient, symbolUsdt);
+await GetLastTradePriceAsync(backpackSpotRestClient, symbolUsdc);
 
 Console.WriteLine();
 Console.WriteLine("Press enter to start websocket");
@@ -30,9 +31,9 @@ Console.ReadLine();
 var subscriptions = new List<UpdateSubscription>();
 try
 {
-    await SubscribeTickerUpdatesAsync(binanceSpotSocketClient, symbol, subscriptions);
-    await SubscribeTickerUpdatesAsync(okxSpotSocketClient, symbol, subscriptions);
-    await SubscribeTickerUpdatesAsync(bitmartSpotSocketClient, symbol, subscriptions);
+    await SubscribeTickerUpdatesAsync(binanceSpotSocketClient, symbolUsdt, subscriptions);
+    await SubscribeTickerUpdatesAsync(okxSpotSocketClient, symbolUsdt, subscriptions);
+    await SubscribeTickerUpdatesAsync(backpackSpotSocketClient, symbolUsdc, subscriptions);
 
     Console.WriteLine("Press enter to stop websocket updates");
     Console.ReadLine();

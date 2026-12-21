@@ -8,8 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Binance.Net" Version="13.8.0" />
-    <PackageReference Include="Bybit.Net" Version="7.7.0" />
+    <PackageReference Include="Binance.Net" Version="13.12.0" />
+    <PackageReference Include="Bybit.Net" Version="7.11.0" />
   </ItemGroup>
 
 </Project>
