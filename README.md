@@ -117,6 +117,11 @@ Various:
   * PlatformInfo now required support environment names in the constructor
 
 ## Release notes
+* Version 13.10.0 - 21 Dec 2026
+    * Added cacheDefinition parameter to RequestDefinitionCache.GetOrCreate to prevent request definition caching for dynamic requests
+    * Added some extension methods
+    * Updated RequestDefinitionCache to cache max 256 requests per instance
+
 * Version 13.9.0 - 17 Dec 2026
     * Added AllowEmptyResponse in RequestDefinition to allow either a json or empty response
     * Added Rest time offset check before semaphore to skip locking
