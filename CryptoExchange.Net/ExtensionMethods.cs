@@ -502,26 +502,6 @@ namespace CryptoExchange.Net
         }
 
         /// <summary>
-        /// Convert a hex encoded string to byte array
-        /// </summary>
-        /// <param name="hexString"></param>
-        /// <returns></returns>
-        public static byte[] HexStringToBytes(this string hexString)
-        {
-            if (hexString.StartsWith("0x"))
-                hexString = hexString.Substring(2);
-
-            byte[] bytes = new byte[hexString.Length / 2];
-            for (int i = 0; i < hexString.Length; i += 2)
-            {
-                string hexSubstring = hexString.Substring(i, 2);
-                bytes[i / 2] = Convert.ToByte(hexSubstring, 16);
-            }
-
-            return bytes;
-        }
-
-        /// <summary>
         /// Execute an operation with a specific rate limit admission rule
         /// </summary>
         /// <param name="client">Client</param>
@@ -555,6 +535,67 @@ namespace CryptoExchange.Net
                 yield return await task.ConfigureAwait(false);
             }
         }
+
+
+
+
+        // Compatibility shim
+        /// <summary>
+        /// Convert a hex encoded string to byte array
+        /// </summary>
+        public static byte[] HexStringToBytes(this string hexString)
+            => HexToBytes(hexString);
+
+        /// <summary>
+        /// Convert a hex encoded string to byte array
+        /// </summary>
+        public static byte[] HexToBytes(this string hexString)
+        {
+            if (hexString.StartsWith("0x"))
+                hexString = hexString.Substring(2);
+
+            byte[] bytes = new byte[hexString.Length / 2];
+            for (int i = 0; i < hexString.Length; i += 2)
+            {
+                string hexSubstring = hexString.Substring(i, 2);
+                bytes[i / 2] = Convert.ToByte(hexSubstring, 16);
+            }
+
+            return bytes;
+        }
+
+        /// <summary>
+        /// Convert a byte array to hex string
+        /// </summary>
+        public static string BytesToHex(this byte[] bytes)
+            => BytesToHex(new ArraySegment<byte>(bytes));
+
+        /// <summary>
+        /// Convert a byte array to hex string
+        /// </summary>
+        public static string BytesToHex(this ArraySegment<byte> bytes)
+        {
+#if NET9_0_OR_GREATER
+            return Convert.ToHexString(bytes);
+#else
+            var result = string.Empty;
+            foreach (var t in bytes)
+                result += t.ToString("X2");
+            return result;
+#endif
+        }
+
+        /// <summary>
+        /// Convert a byte array to hex string
+        /// </summary>
+        public static string BytesToBase64(this byte[] bytes)
+            => Convert.ToBase64String(bytes);
+
+        /// <summary>
+        /// Convert a byte array to hex string
+        /// </summary>
+        public static byte[] Base64ToBytes(this string base64)
+            => Convert.FromBase64String(base64);
     }
 }
 
