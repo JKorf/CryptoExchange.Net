@@ -243,14 +243,17 @@ namespace CryptoExchange.Net.OrderBook.V2
         }
 
         /// <inheritdoc/>
-        public BookSnapshot GetLevels(int levels)
+        public BookSnapshot GetLevels(int levels) => GetLevels(levels, null);
+
+        /// <inheritdoc/>
+        public BookSnapshot GetLevels(int levels, decimal? mergeStep = null)
         {
             lock (_bookLock)
             {
                 return new BookSnapshot(
                     LastSequenceNumber,
-                    CopyLevels(_asks, levels),
-                    CopyLevels(_bids, levels));
+                    CopyLevels(_asks, levels, mergeStep),
+                    CopyLevels(_bids, levels, mergeStep));
             }
         }
 
@@ -1274,12 +1277,39 @@ namespace CryptoExchange.Net.OrderBook.V2
         }
 
         private static IReadOnlyDictionary<decimal, decimal> CopyLevels(
-            SortedList<decimal, decimal> levels, int depth)
+            SortedList<decimal, decimal> levels, int depth, decimal? mergeStep = null)
         {
+            if (mergeStep <= 0)
+                throw new ArgumentOutOfRangeException(nameof(mergeStep));
+
             var size = Math.Min(levels.Count, depth);
             var copy = new Dictionary<decimal, decimal>(size);
-            for (var i = 0; i < size; i++)
-                copy.Add(levels.Keys[i], levels.Values[i]);
+            if (mergeStep is not decimal step)
+            {
+                for (var i = 0; i < size; i++)
+                    copy.Add(levels.Keys[i], levels.Values[i]);
+
+                return copy;
+            }
+
+            if (size == 0)
+                return copy;
+
+            var rounding = levels.Comparer.Compare(0m, 1m) < 0 ? RoundingType.Up : RoundingType.Down;
+            foreach (var level in levels)
+            {
+                var price = ExchangeHelpers.RoundToStep(level.Key, step, rounding);
+                if (copy.TryGetValue(price, out var quantity))
+                {
+                    copy[price] = quantity + level.Value;
+                    continue;
+                }
+
+                if (copy.Count == size)
+                    break;
+
+                copy.Add(price, level.Value);
+            }
 
             return copy;
         }
