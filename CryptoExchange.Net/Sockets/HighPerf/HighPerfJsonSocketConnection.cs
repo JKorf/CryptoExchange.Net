@@ -4,6 +4,7 @@ using CryptoExchange.Net.Objects.Sockets;
 using CryptoExchange.Net.Sockets.Default.Interfaces;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -33,6 +34,12 @@ namespace CryptoExchange.Net.Sockets.HighPerf
         }
 
         /// <inheritdoc />
+#if NET5_0_OR_GREATER
+        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026",
+            Justification = "Serializer uses the provided serializer context which should contain annotations for all types")]
+        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL3050",
+            Justification = "Serializer uses the provided serializer context which should contain annotations for all types")]
+#endif
         protected override async Task ProcessAsync(CancellationToken ct)
         {
             try
