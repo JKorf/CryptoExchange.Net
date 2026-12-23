@@ -40,16 +40,9 @@ namespace CryptoExchange.Net.Converters.SystemTextJson
                     // Array to array
                     return JsonDocument.ParseValue(ref reader).Deserialize<T>((JsonTypeInfo<T>)options.GetTypeInfo(typeof(T)));
                 }
-                else if (reader.TokenType == JsonTokenType.StartArray)
-                {
-                    // Array to object
-                    JsonDocument.ParseValue(ref reader).Deserialize<T[]>((JsonTypeInfo<T[]>)options.GetTypeInfo(typeof(T[])));
-                    return default;
-                }
                 else
                 {
-                    // Object to array
-                    JsonDocument.ParseValue(ref reader);
+                    reader.Skip();
                     return default;
                 }
             }
