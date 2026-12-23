@@ -201,7 +201,8 @@ namespace CryptoExchange.Net.Testing.Comparers
             if (property is null)
             {
                 // Property not found
-                outputExceptions.Add(new MissingPropertyException(method, obj.GetType().Name, prop.Name, prop.Value.ValueKind == JsonValueKind.Null ? "[null]" : prop.Value.ToString()));
+                if (ignoreProperties?.Contains(prop.Name) != true)
+                    outputExceptions.Add(new MissingPropertyException(method, obj.GetType().Name, prop.Name, prop.Value.ValueKind == JsonValueKind.Null ? "[null]" : prop.Value.ToString()));
                 return;
             }
 
