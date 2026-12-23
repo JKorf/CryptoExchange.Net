@@ -37,11 +37,7 @@ namespace CryptoExchange.Net.Converters.SystemTextJson.MessageHandlers
         /// <inheritdoc />
         public virtual object Deserialize(ReadOnlySpan<byte> data, Type type)
         {
-#pragma warning disable IL2026 // Members annotated with 'RequiresUnreferencedCodeAttribute' require dynamic access otherwise can break functionality when trimming application code
-#pragma warning disable IL3050 // Calling members annotated with 'RequiresDynamicCodeAttribute' may break functionality when AOT compiling.
-            return JsonSerializer.Deserialize(data, type, Options)!;
-#pragma warning restore IL3050 // Calling members annotated with 'RequiresDynamicCodeAttribute' may break functionality when AOT compiling.
-#pragma warning restore IL2026 // Members annotated with 'RequiresUnreferencedCodeAttribute' require dynamic access otherwise can break functionality when trimming application code
+            return JsonSerializer.Deserialize(data, Options.GetTypeInfo(type))!;
         }
 
         /// <summary>

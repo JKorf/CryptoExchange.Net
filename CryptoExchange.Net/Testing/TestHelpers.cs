@@ -17,16 +17,17 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
-#pragma warning disable IL2026
-#pragma warning disable IL2070
-#pragma warning disable IL2075
-#pragma warning disable IL3050
-
 namespace CryptoExchange.Net.Testing
 {
     /// <summary>
     /// Testing helpers
     /// </summary>
+#if NET8_0_OR_GREATER
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Testing infrastructure is not intended for AOT.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Testing infrastructure is not intended for AOT.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Testing infrastructure is not intended for AOT.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Testing infrastructure is not intended for AOT.")]
+#endif
     public class TestHelpers
     {
         /// <summary>

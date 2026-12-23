@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -16,15 +17,16 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Web;
 
-#pragma warning disable IL2026 // Members annotated with 'RequiresUnreferencedCodeAttribute' require dynamic access otherwise can break functionality when trimming application code
-#pragma warning disable IL3050 // Calling members annotated with 'RequiresDynamicCodeAttribute' may break functionality when AOT compiling.
-
 namespace CryptoExchange.Net.Testing
 {
     /// <summary>
     /// Validator for REST requests, comparing path, http method, authentication and response parsing
     /// </summary>
     /// <typeparam name="TClient">The Rest client</typeparam>
+#if NET8_0_OR_GREATER
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Testing infrastructure is not intended for AOT.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Testing infrastructure is not intended for AOT.")]
+#endif
     public class RestRequestValidator<TClient> where TClient : BaseRestClient
     {
         private readonly TClient _client;
