@@ -598,11 +598,6 @@ namespace CryptoExchange.Net.Clients
                             (int)response.StatusCode,
                             response.ResponseHeaders,
                             responseStream).ConfigureAwait(false);
-                        if (rateError.RetryAfter != null && gate != null && ClientOptions.RateLimiterEnabled)
-                        {
-                            _logger.RestApiRateLimitPauseUntil(request.RequestId, rateError.RetryAfter.Value);
-                            await gate.SetRetryAfterGuardAsync(rateError.RetryAfter.Value).ConfigureAwait(false);
-                        }
 
                         error = rateError;
                     }
@@ -624,6 +619,7 @@ namespace CryptoExchange.Net.Clients
                         }
                     }
 
+                    await SetRetryAfterGuardAsync(request, gate, error).ConfigureAwait(false);
                     return FailHttpRequest<T>(request, response, sw.Elapsed, originalData, error);
                 }
 
@@ -638,14 +634,7 @@ namespace CryptoExchange.Net.Clients
                     responseStream).ConfigureAwait(false);
                 if (parsedError != null)
                 {
-                    if (parsedError is ServerRateLimitError rateError)
-                    {
-                        if (rateError.RetryAfter != null && gate != null && ClientOptions.RateLimiterEnabled)
-                        {
-                            _logger.RestApiRateLimitPauseUntil(request.RequestId, rateError.RetryAfter.Value);
-                            await gate.SetRetryAfterGuardAsync(rateError.RetryAfter.Value).ConfigureAwait(false);
-                        }
-                    }
+                    await SetRetryAfterGuardAsync(request, gate, parsedError).ConfigureAwait(false);
 
                     // Success status code, but TryParseError determined it was an error response
                     return FailHttpRequest<T>(request, response, sw.Elapsed, originalData, parsedError);
@@ -665,7 +654,10 @@ namespace CryptoExchange.Net.Clients
                     // Check the deserialized response to see if it's an error or not
                     var responseError = MessageHandler.CheckDeserializedResponse(response.ResponseHeaders, deserializeResult);
                     if (responseError != null)
+                    {
+                        await SetRetryAfterGuardAsync(request, gate, responseError).ConfigureAwait(false);
                         return FailHttpRequest<T>(request, response, sw.Elapsed, originalData, responseError, deserializeResult);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -724,6 +716,15 @@ namespace CryptoExchange.Net.Clients
                 responseStream?.Close();
                 response?.Close();
             }
+        }
+
+        private async Task SetRetryAfterGuardAsync(IRequest request, IRateLimitGate? gate, Error error)
+        {
+            if (error is not ServerRateLimitError rateError || rateError.RetryAfter == null || gate == null || !ClientOptions.RateLimiterEnabled)
+                return;
+
+            _logger.RestApiRateLimitPauseUntil(request.RequestId, rateError.RetryAfter.Value);
+            await gate.SetRetryAfterGuardAsync(rateError.RetryAfter.Value).ConfigureAwait(false);
         }
 
         private HttpResult<T> OkHttpRequest<T>(IRequest request, IResponse response, TimeSpan elapsed, string? originalData, T result)

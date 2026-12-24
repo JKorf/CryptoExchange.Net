@@ -3,6 +3,7 @@ using CryptoExchange.Net.Objects;
 using CryptoExchange.Net.Objects.Errors;
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http.Headers;
@@ -52,7 +53,7 @@ namespace CryptoExchange.Net.Converters.SystemTextJson.MessageHandlers
             if (int.TryParse(value, out var seconds))
                 return new ValueTask<ServerRateLimitError>(new ServerRateLimitError() { RetryAfter = DateTime.UtcNow.AddSeconds(seconds) });
 
-            if (DateTime.TryParse(value, out var datetime))
+            if (DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var datetime))
                 return new ValueTask<ServerRateLimitError>(new ServerRateLimitError() { RetryAfter = datetime });
 
             return new ValueTask<ServerRateLimitError>(_emptyRateLimitError);
