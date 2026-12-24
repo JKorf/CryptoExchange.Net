@@ -524,7 +524,8 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         {
             _logger.LogDebug("{DataType} stream status changed: {NewState}", DataType, newState);
 
-            if (newState == SubscriptionStatus.Pending)
+            // A failed resubscribe also changes to pending, but there we've already been disconnected for a while
+            if (newState == SubscriptionStatus.Pending && Connected)
             {
                 // Record last data receive time since we need to request data from that timestamp on when polling
                 // Only set to new value if it isn't already set since if we disconnect/reconnect a couple of times without
