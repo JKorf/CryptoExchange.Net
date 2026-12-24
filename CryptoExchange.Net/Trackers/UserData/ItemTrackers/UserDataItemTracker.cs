@@ -166,8 +166,14 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
             }
 
             if (_pollIntervalConnected == TimeSpan.Zero)
+            {
+                if (_firstPollDone && !_lastPollSuccess && _pollIntervalDisconnected != TimeSpan.Zero)
+                    // Last poll failed so there might be data missing, try again
+                    return _pollIntervalDisconnected;
+
                 // No polling interval
                 return null;
+            }
 
             // Wait for next poll
             return _pollIntervalConnected;
