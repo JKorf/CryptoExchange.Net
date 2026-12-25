@@ -117,6 +117,12 @@ Various:
   * PlatformInfo now required support environment names in the constructor
 
 ## Release notes
+* Version 13.10.1 - 25 Dec 2026
+    * Added mergeStep parameter to GetLevels method on (I)ClientOrderBook
+    * Updated some AOT warning handling
+    * Fixed potential deserialization error on ObjectOrArrayConverter with empty array response
+    * Fixed test comparer ignoring ignoreProperties for missing properties check
+
 * Version 13.10.0 - 21 Dec 2026
     * Added cacheDefinition parameter to RequestDefinitionCache.GetOrCreate to prevent request definition caching for dynamic requests
     * Added some extension methods
