@@ -46,9 +46,9 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
         /// Get the SharedSymbol for a symbol name which wasn't known when the update was parsed, for example a symbol listed after the tracker started.
         /// The symbols are requested again at most once per minute.
         /// </summary>
-        internal async Task<SharedSymbol?> GetSymbolAsync(string symbolName, CancellationToken ct)
+        internal async Task<SharedSymbol?> GetSymbolAsync(string? symbolName, CancellationToken ct)
         {
-            if (_requestSymbols == null)
+            if (_requestSymbols == null || symbolName == null)
                 return null;
 
             await _requestSymbolsLock.WaitAsync().ConfigureAwait(false);
