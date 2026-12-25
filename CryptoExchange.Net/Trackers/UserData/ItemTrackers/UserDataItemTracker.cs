@@ -186,8 +186,9 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                 _connected = value;
                 if (!_connected)
                     _wasDisconnected = true;
-                else
-                    _pollWaitEvent.Set();
+
+                // Polling depends on whether we're connected, so check again
+                _pollWaitEvent.Set();
 
                 OnConnectedChange?.Invoke(_connected);
             }
@@ -530,14 +531,10 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                 // Record last data receive time since we need to request data from that timestamp on when polling
                 // Only set to new value if it isn't already set since if we disconnect/reconnect a couple of times without
                 // managing to do a poll we don't want to override the time since we still need to request that earlier data
+                // The same goes for when the last poll failed, the next one should continue from the last successful poll
 
-                if (_lastDataTimeBeforeDisconnect == null)
-                {
+                if (_lastDataTimeBeforeDisconnect == null && _lastPollSuccess)
                     _lastDataTimeBeforeDisconnect = _subscription!.LastReceiveTime;
-
-                    // When changing to pending (disconnected) trigger polling to start checking
-                    _pollWaitEvent.Set();
-                }
             }
 
             Connected = newState == SubscriptionStatus.Subscribed;
