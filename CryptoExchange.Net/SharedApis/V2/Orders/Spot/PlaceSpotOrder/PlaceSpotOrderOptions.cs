@@ -13,8 +13,8 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Place a new spot order";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<PlaceSpotOrderRequest>.Required(x => x.Symbol, "Symbol", new SharedSymbol(TradingMode.Spot, "ETH", "USDT")),
             RequestParameterRule<PlaceSpotOrderRequest>.Required(x => x.OrderType, "Order type", SharedOrderType.Limit),
             RequestParameterRule<PlaceSpotOrderRequest>.Required(x => x.Side, "Order side", SharedOrderSide.Buy),
@@ -22,7 +22,7 @@ namespace CryptoExchange.Net.SharedApis
             RequestParameterRule<PlaceSpotOrderRequest>.Optional(x => x.Quantity, "Order quantity", SharedQuantity.Base(0.1m)),
             RequestParameterRule<PlaceSpotOrderRequest>.Optional(x => x.Price, "Order price", 1m),
             RequestParameterRule<PlaceSpotOrderRequest>.Optional(x => x.ClientOrderId, "Client order id", "123")
-        };
+        ]);
 
 
         /// <summary>

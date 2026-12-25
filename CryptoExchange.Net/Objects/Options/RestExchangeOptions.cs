@@ -81,6 +81,7 @@ namespace CryptoExchange.Net.Objects.Options
             item.HttpVersion = HttpVersion;
             item.RequestCoalescingEnabled = RequestCoalescingEnabled;
             item.HttpKeepAliveInterval = HttpKeepAliveInterval;
+            item.LogSensitiveData = LogSensitiveData;
 #if NET5_0_OR_GREATER
             item.HttpMaxConnectionsPerServer = HttpMaxConnectionsPerServer;
             item.HttpPooledConnectionLifetime = HttpPooledConnectionLifetime;

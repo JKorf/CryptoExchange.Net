@@ -12,10 +12,10 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Cancel all open Spot orders for a specific symbol";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<CancelAllSymbolOrdersRequest>.Required(x => x.Symbol, "The symbol of the orders to cancel", new SharedSymbol(TradingMode.Spot, "ETH", "USDT")),
-        };
+        ]);
 
         /// <summary>
         /// ctor

@@ -124,7 +124,7 @@ namespace CryptoExchange.Net.TokenManagement
                 _tokens[scope.Id] = token;
 
                 EnsureKeepAliveLoop(logger);
-                _logger.LogTrace("Token lease for {Scope}, token {Token} acquired, valid until {ValidUntil}", scope.ToString(), info.Token, info.ValidUntil);
+                _logger.LogTrace("Token lease for {Scope}, token acquired, valid until {ValidUntil}", scope.ToString(), info.ValidUntil);
                 return CallResult.Ok(new TokenLease(this, scope, ownerId, info));
             }
             finally
@@ -147,7 +147,7 @@ namespace CryptoExchange.Net.TokenManagement
                 if (!token.Owners.TryGetValue(lease.OwnerId, out stopOperations))
                     return; // Lease belongs to an old/replaced token; don't touch current token.
 
-                _logger.LogTrace("Releasing token lease for {Scope}, token {Token}. {Count} leases left", lease.Scope.ToString(), lease.Token.Token, token.RefCount - 1);
+                _logger.LogTrace("Releasing token lease for {Scope}. {Count} leases left", lease.Scope.ToString(), token.RefCount - 1);
 
                 token.Owners.Remove(lease.OwnerId);
                 token.RefCount--;
@@ -175,7 +175,7 @@ namespace CryptoExchange.Net.TokenManagement
 
             if (tokenToStop != null && stopOperations?.StopToken != null)
             {
-                _logger.LogDebug("No token leases left for token {Token} for scope {Scope}, stopping", lease.Token.Token.ToString(), lease.Scope.ToString());
+                _logger.LogDebug("No token leases left for token for scope {Scope}, stopping", lease.Scope.ToString());
                 await stopOperations.StopToken(tokenToStop.Info, CancellationToken.None).ConfigureAwait(false);
             }
         }
@@ -255,12 +255,12 @@ namespace CryptoExchange.Net.TokenManagement
 
                             if (result.Success)
                             {
-                                logger.LogDebug("Token {Token} for {Scope} successfully kept alive", current.Info.Token, current.Info.Scope);                    
+                                logger.LogDebug("Token for {Scope} successfully kept alive", current.Info.Scope);                    
                                 current.Info.Refresh();
                             }
                             else
                             {
-                                logger.LogWarning("Token {Token} for {Scope} keep alive failed: {Error}", current.Info.Token, current.Info.Scope, result.Error);                                
+                                logger.LogWarning("Token for {Scope} keep alive failed: {Error}", current.Info.Scope, result.Error);                                
                                 if (current.Info.ValidUntil <= DateTime.UtcNow)
                                 {
                                     _tokens.Remove(current.Info.Scope.Id);

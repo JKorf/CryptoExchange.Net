@@ -107,6 +107,7 @@ namespace CryptoExchange.Net.Objects.Options
             item.RateLimitGroup = RateLimitGroup;
             item.RateLimitAdmission = RateLimitAdmission;
             item.ReceiveBufferSize = ReceiveBufferSize;
+            item.LogSensitiveData = LogSensitiveData;
             return item;
         }
     }

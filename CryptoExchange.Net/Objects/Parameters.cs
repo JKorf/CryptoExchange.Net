@@ -312,6 +312,8 @@ namespace CryptoExchange.Net.Objects
                 _parameters.Add(key, DateTimeConverter.ConvertToMicroseconds(value).Value.ToString(CultureInfo.InvariantCulture));
             else if (serializationToUse == DateTimeSerialization.Rfc3339String)
                 _parameters.Add(key, value.ToRfc3339String());
+            else if (serializationToUse == DateTimeSerialization.Rfc3339SecondString)
+                _parameters.Add(key, value.ToRfc3339SecondString());
             else
                 throw new ArgumentException("Unknown DateTime serialization setting");
         }

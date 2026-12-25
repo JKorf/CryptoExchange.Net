@@ -333,6 +333,10 @@ namespace CryptoExchange.Net.Converters.SystemTextJson
             }
         }
 
+#if NET5_0_OR_GREATER
+        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2080",
+            Justification = "Public fields of the Enum type are used, which is already annotated.")]
+#endif
         private static void CreateMapping()
         {
             var mappingStringToEnum = new Dictionary<string, T>();

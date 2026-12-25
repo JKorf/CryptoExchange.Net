@@ -37,7 +37,7 @@ namespace CryptoExchange.Net.Logging.Extensions
 
             _rateLimitAppliedConnection = LoggerMessage.Define<int, string, string, int>(
                 LogLevel.Trace,
-                new EventId(6004, "RateLimitDelayingConnection"),
+                new EventId(6004, "RateLimitAppliedConnection"),
                 "[Sckt {Id}] connection passed ratelimit guard {Guard}; {Limit}, New count: {Current}");
 
             _rateLimitAppliedRequest = LoggerMessage.Define<int, string, string, string, int>(

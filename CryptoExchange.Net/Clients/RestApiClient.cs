@@ -258,16 +258,17 @@ namespace CryptoExchange.Net.Clients
             if (ShouldCache(definition))
             {
                 cacheKey = GetCacheKey(definition, uriParameters);
-                _logger.CheckingCache(cacheKey);
+                var logKey = MaskIfSensitiveLoggingDisabled(cacheKey);
+                _logger.CheckingCache(logKey);
                 var cachedValue = _cache.Get(cacheKey, ClientOptions.CachingMaxAge);
                 if (cachedValue != null)
                 {
-                    _logger.CacheHit(cacheKey);
+                    _logger.CacheHit(logKey);
                     var original = (HttpResult<T>)cachedValue;
                     return original with { DataSource = ResultDataSource.Cache };
                 }
 
-                _logger.CacheNotHit(cacheKey);
+                _logger.CacheNotHit(logKey);
             }
 
             int currentTry = 0;
@@ -294,23 +295,16 @@ namespace CryptoExchange.Net.Clients
                     bodyParameters,
                     additionalHeaders);
 
-                if (_logger.IsEnabled(LogLevel.Debug))
-                    _logger.RestApiSendRequest(request.RequestId, definition, request.Content, string.IsNullOrEmpty(request.Uri.Query) ? "-" : request.Uri.Query, string.Join(", ", request.GetHeaders().Select(h => h.Key + $"=[{string.Join(",", h.Value)}]")));
+                LogRequestSend(requestId, definition, request);
                 TotalRequestsMade++;
 
                 var result = await GetResponseAsync2<T>(definition, request, definition.RateLimitGate, cancellationToken).ConfigureAwait(false);
                 if (result.Error is not CancellationRequestedError)
                 {
-                    var originalData = OutputOriginalData ? result.OriginalData : "[Data only available when OutputOriginal = true]";
                     if (!result.Success)
-                    {
-                        _logger.RestApiErrorReceived(result.RequestId, result.ResponseStatusCode, (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds), result.Error?.ToString(), originalData, result.Error?.Exception);
-                    }
+                        LogErrorReceived(result);
                     else
-                    {
-                        if (_logger.IsEnabled(LogLevel.Debug))
-                            _logger.RestApiResponseReceived(result.RequestId, result.ResponseStatusCode, (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds), originalData);
-                    }
+                        LogResponseReceived(result);
                 }
                 else
                 {
@@ -329,6 +323,75 @@ namespace CryptoExchange.Net.Clients
                 return result;
             }
         }
+
+        #region Logging
+        private void LogResponseReceived(HttpResult result)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                if (!ClientOptions.LogSensitiveData)
+                {
+                    _logger.RestApiResponseReceived(
+                        result.RequestId,
+                        result.ResponseStatusCode,
+                        (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds));
+                }
+                else
+                {
+                    _logger.RestApiResponseReceived(
+                        result.RequestId,
+                        result.ResponseStatusCode,
+                        (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds),
+                        result.OriginalData);
+                }
+            }
+        }
+
+        private void LogErrorReceived(HttpResult result)
+        {
+            if (ClientOptions.LogSensitiveData)
+            {
+                _logger.RestApiErrorReceived(
+                    result.RequestId,
+                    result.ResponseStatusCode,
+                    (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds),
+                    result.Error?.ToString(),
+                    result.OriginalData,
+                    result.Error?.Exception);
+            }
+            else
+            {
+                _logger.RestApiErrorReceived(
+                    result.RequestId,
+                    result.ResponseStatusCode,
+                    (long)Math.Floor(result.ResponseTime!.Value.TotalMilliseconds),
+                    result.Error?.ToString(),
+                    result.Error?.Exception);
+            }
+        }
+
+        private void LogRequestSend(int requestId, RequestDefinition definition, IRequest request)
+        {
+            if (!_logger.IsEnabled(LogLevel.Debug))
+                return;
+
+            if (!ClientOptions.LogSensitiveData)
+            {
+                _logger.RestApiSendRequest(
+                    request.RequestId,
+                    definition);
+            }
+            else
+            {
+                _logger.RestApiSendRequest(
+                    request.RequestId,
+                    definition,
+                    request.Content,
+                    string.IsNullOrEmpty(request.Uri.Query) ? "-" : request.Uri.Query,
+                    string.Join(", ", request.GetHeaders().Select(h => h.Key + $"=[{string.Join(",", h.Value)}]")));
+            }
+        }
+        #endregion
 
         /// <summary>
         /// Check rate limits for the request
@@ -351,7 +414,8 @@ namespace CryptoExchange.Net.Clients
                 if (ClientOptions.RateLimiterEnabled)
                 {
                     var admissionOverride = AdmissionOverride.Value ?? ClientOptions.RateLimitAdmission?.Invoke(definition, requestWeight);
-                    var rateRatio = admissionOverride?.MaxUtilizationRatio ?? 1.0;                  
+                    var rateRatio = admissionOverride?.MaxUtilizationRatio ?? 1.0;
+                    var exceedBehavior = admissionOverride?.OnExceedBehaviour ?? ClientOptions.RateLimitingBehaviour;
 
                     var limitResult = await definition.RateLimitGate.ProcessAsync(
                         _logger,
@@ -360,7 +424,7 @@ namespace CryptoExchange.Net.Clients
                         definition,
                         GetAuthenticationProvider()?.Key,
                         requestWeight,
-                        ClientOptions.RateLimitingBehaviour,
+                        exceedBehavior,
                         rateLimitKeySuffix + ClientOptions.RateLimitGroup,
                         rateRatio,
                         cancellationToken).ConfigureAwait(false);
@@ -380,6 +444,7 @@ namespace CryptoExchange.Net.Clients
                     var singleRequestWeight = weightSingleLimiter ?? 1;
                     var admissionOverride = AdmissionOverride.Value ?? ClientOptions.RateLimitAdmission?.Invoke(definition, singleRequestWeight);
                     var rateRatio = admissionOverride?.MaxUtilizationRatio ?? 1.0;
+                    var exceedBehavior = admissionOverride?.OnExceedBehaviour ?? ClientOptions.RateLimitingBehaviour;
 
                     var limitResult = await definition.RateLimitGate.ProcessSingleAsync(
                         _logger,
@@ -389,7 +454,7 @@ namespace CryptoExchange.Net.Clients
                         definition,
                         GetAuthenticationProvider()?.Key,
                         singleRequestWeight,
-                        ClientOptions.RateLimitingBehaviour,
+                        exceedBehavior,
                         rateLimitKeySuffix,
                         rateRatio,
                         cancellationToken).ConfigureAwait(false);
@@ -503,12 +568,15 @@ namespace CryptoExchange.Net.Clients
                 responseStream = await response.GetResponseStreamAsync(cancellationToken).ConfigureAwait(false);
                 string? originalData = null;
                 var outputOriginalData = ApiOptions.OutputOriginalData ?? ClientOptions.OutputOriginalData;
-                if (outputOriginalData || MessageHandler.RequiresSeekableStream || !response.IsSuccessStatusCode)
+                var allowEmptyResponse = requestDefinition.AllowEmptyResponse && response.IsSuccessStatusCode;
+                if (outputOriginalData || MessageHandler.RequiresSeekableStream || !response.IsSuccessStatusCode
+                    || (allowEmptyResponse && !responseStream.CanSeek && response.ContentLength == null))
                 {
                     // Create a seekable stream from the response stream if:
                     // 1. We need to output the original data
                     // 2. The message handler requires a seekable stream
                     // 3. The response indicates error and we want to output (part of) the returned data
+                    // 4. We need to check for an empty body and the response length is unknown
                     responseStream = await CopyStreamAsync(responseStream).ConfigureAwait(false);
                     using var reader = new StreamReader(responseStream, Encoding.UTF8, false, 4096, true);
                     if (outputOriginalData)
@@ -559,7 +627,7 @@ namespace CryptoExchange.Net.Clients
                     return FailHttpRequest<T>(request, response, sw.Elapsed, originalData, error);
                 }
 
-                if (typeof(T) == Unit.Type)
+                if (typeof(T) == Unit.Type || (allowEmptyResponse && (responseStream.CanSeek ? responseStream.Length : response.ContentLength) == 0))
                     // Success status code and expected empty response, assume it's correct
                     return OkHttpRequest<T>(request, response, sw.Elapsed, originalData, default!);
 
@@ -799,10 +867,15 @@ namespace CryptoExchange.Net.Clients
                 // Time syncing not enabled
                 return;
 
+            var lastUpdateTime = TimeOffsetManager.GetRestLastUpdateTime(ClientName);
+            if (DateTime.UtcNow - lastUpdateTime < (ApiOptions.TimestampRecalculationInterval ?? ClientOptions.TimestampRecalculationInterval))
+                // Time syncing was recently done
+                return;
+
             await TimeOffsetManager.EnterAsync(ClientName).ConfigureAwait(false);
             try
             {
-                var lastUpdateTime = TimeOffsetManager.GetRestLastUpdateTime(ClientName);
+                lastUpdateTime = TimeOffsetManager.GetRestLastUpdateTime(ClientName);
                 if (DateTime.UtcNow - lastUpdateTime < (ApiOptions.TimestampRecalculationInterval ?? ClientOptions.TimestampRecalculationInterval))
                     // Time syncing was recently done
                     return;

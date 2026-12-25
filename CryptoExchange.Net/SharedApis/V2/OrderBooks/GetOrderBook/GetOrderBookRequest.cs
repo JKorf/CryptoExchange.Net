@@ -6,7 +6,7 @@
     public record GetOrderBookRequest: SharedSymbolRequest
     {
         /// <summary>
-        /// Depth of the order book
+        /// Depth of the order book. If not provided the largest book will be selected
         /// </summary>
         public int? Limit { get; set; }
 

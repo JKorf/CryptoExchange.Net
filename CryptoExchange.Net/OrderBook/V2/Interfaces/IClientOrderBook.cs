@@ -11,13 +11,16 @@ namespace CryptoExchange.Net.OrderBook.V2.Interfaces
     /// <summary>
     /// Client order book
     /// </summary>
-    public interface IClientOrderBook
+    public interface IClientOrderBook : IAsyncDisposable
     {
         /// <summary>
         /// The exchange the book is for
         /// </summary>
         string Exchange { get; }
-
+        /// <summary>
+        /// The underlying data stream type
+        /// </summary>
+        BookDataType DataType { get; }
         /// <summary>
         /// The status of the order book
         /// </summary>
@@ -90,6 +93,16 @@ namespace CryptoExchange.Net.OrderBook.V2.Interfaces
         /// Get the top x levels of the order book
         /// </summary>
         BookSnapshot GetLevels(int levels);
+
+        /// <summary>
+        /// Get the top x levels of the order book, optionally merged to a specific price interval
+        /// </summary>
+        BookSnapshot GetLevels(int levels, decimal? mergeStep = null);
+
+        /// <summary>
+        /// Get the top x levels of the order book which are within the percentage offset
+        /// </summary>
+        BookSnapshot GetDepth(decimal percentage);
 
         /// <summary>
         /// Start connecting and synchronizing the order book

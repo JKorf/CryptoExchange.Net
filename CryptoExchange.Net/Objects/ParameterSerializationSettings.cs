@@ -94,9 +94,13 @@ namespace CryptoExchange.Net.Objects
         /// </summary>
         MicrosecondsString,
         /// <summary>
-        /// DateTimes should be serialized as ISO 8601 string
+        /// DateTimes should be serialized as ISO 8601 string, in millisecond precision
         /// </summary>
-        Rfc3339String
+        Rfc3339String,
+        /// <summary>
+        /// DateTimes should be serialized as ISO 8601 string, in second precision
+        /// </summary>
+        Rfc3339SecondString
     }
 
     /// <summary>

@@ -6,7 +6,7 @@ namespace CryptoExchange.Net.SharedApis
     /// <summary>
     /// Funding info
     /// </summary>
-    public record SharedFundingInfo
+    public record SharedFundingInfo : SharedModel
     {
         /// <summary>
         /// The current funding rate

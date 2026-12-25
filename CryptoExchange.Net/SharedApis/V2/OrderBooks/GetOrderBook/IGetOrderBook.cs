@@ -36,4 +36,13 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         new Task<HttpResult<SharedOrderBook>> GetOrderBookAsync(GetOrderBookRequest request, CancellationToken ct = default);
     }
+
+    /// <summary>
+    /// Operation for retrieving an order book snapshot for a symbol on an exchange via the WebSocket API.
+    /// </summary>
+    public interface IGetOrderBookSocket : IGetOrderBook, ISharedSocket
+    {
+        /// <inheritdoc />
+        new Task<QueryResult<SharedOrderBook>> GetOrderBookAsync(GetOrderBookRequest request, CancellationToken ct = default);
+    }
 }

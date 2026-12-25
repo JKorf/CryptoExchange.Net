@@ -16,9 +16,9 @@ namespace CryptoExchange.Net.Sockets.Default.Routing
     public class RoutingTable
     {
 #if NET8_0_OR_GREATER
-        private FrozenDictionary<string, TypeRoutingCollection> _typeRoutingCollections = new Dictionary<string, TypeRoutingCollection>().ToFrozenDictionary();
+        private volatile FrozenDictionary<string, TypeRoutingCollection> _typeRoutingCollections = new Dictionary<string, TypeRoutingCollection>().ToFrozenDictionary();
 #else
-        private Dictionary<string, TypeRoutingCollection> _typeRoutingCollections = new();
+        private volatile Dictionary<string, TypeRoutingCollection> _typeRoutingCollections = new();
 #endif
 
         /// <summary>
@@ -39,6 +39,9 @@ namespace CryptoExchange.Net.Sockets.Default.Routing
                         newTypeMap[route.TypeIdentifier].Handlers.Add(entry);
                 }
             }
+
+            foreach (var entry in newTypeMap)
+                entry.Value.BuildTopicIndex(entry.Key);
 
 #if NET8_0_OR_GREATER
             _typeRoutingCollections = newTypeMap.ToFrozenDictionary();
@@ -117,6 +120,9 @@ namespace CryptoExchange.Net.Sockets.Default.Routing
     /// </summary>
     public record TypeRoutingCollection
     {
+        private readonly List<int> _alwaysDispatch = new();
+        private Dictionary<string, List<int>>? _handlersByTopic;
+
         /// <summary>
         /// Whether the deserialization type is string
         /// </summary>
@@ -138,6 +144,60 @@ namespace CryptoExchange.Net.Sockets.Default.Routing
             IsStringOutput = deserializationType == typeof(string);
             DeserializationType = deserializationType;
             Handlers = new List<IMessageProcessor>();
+        }
+
+        internal void BuildTopicIndex(string typeIdentifier)
+        {
+            for (var index = 0; index < Handlers.Count; index++)
+            {
+                var handler = Handlers[index];
+                // Queries and other processors retain their existing dispatch behavior.
+                if (handler is not Subscription
+                    || handler.MessageRouter.GetBuiltRoutes(typeIdentifier) is not { } routes
+                    || routes.HasUnfilteredRoutes)
+                {
+                    _alwaysDispatch.Add(index);
+                    continue;
+                }
+
+                foreach (var topic in routes.TopicFilters)
+                {
+                    _handlersByTopic ??= new Dictionary<string, List<int>>(StringComparer.Ordinal);
+                    if (!_handlersByTopic.TryGetValue(topic, out var topicHandlers))
+                    {
+                        topicHandlers = new List<int>();
+                        _handlersByTopic.Add(topic, topicHandlers);
+                    }
+
+                    topicHandlers.Add(index);
+                }
+            }
+
+            if (_handlersByTopic == null || _alwaysDispatch.Count == 0)
+                return;
+
+            // Each topic gets a complete dispatch list in registration order.
+            foreach (var topicHandlers in _handlersByTopic.Values)
+            {
+                topicHandlers.AddRange(_alwaysDispatch);
+                topicHandlers.Sort();
+            }
+        }
+
+        internal bool Handle(string typeIdentifier, string? topicFilter, SocketConnection connection, DateTime receiveTime, string? originalData, object data)
+        {
+            // Dispatch the message to each interested handler
+            // Either the alwaysDispatch list or the topic-specific, which includes the alwaysDispatch list
+
+            var handlerIndexes = _alwaysDispatch;
+            if (topicFilter != null && _handlersByTopic?.TryGetValue(topicFilter, out var topicHandlers) == true)
+                handlerIndexes = topicHandlers;
+
+            var processed = false;
+            foreach (var handlerIndex in handlerIndexes)
+                processed |= Handlers[handlerIndex].Handle(typeIdentifier, topicFilter, connection, receiveTime, originalData, data);
+
+            return processed;
         }
     }
 }

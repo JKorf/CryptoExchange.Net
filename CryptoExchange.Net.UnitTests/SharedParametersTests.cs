@@ -1,15 +1,108 @@
-﻿using NUnit.Framework;
+﻿using Moq;
+using NUnit.Framework;
 using CryptoExchange.Net.SharedApis;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 
 namespace CryptoExchange.Net.UnitTests
 {
     [TestFixture]
     internal class SharedParametersTests
     {
+        [Test]
+        public void OverridesOnlyReplaceAffectedRules()
+        {
+            var defaults = new GetDepositHistoryOptions("A", true, true, true, 100).ParameterRules;
+            var empty = new GetDepositHistoryOptions("B", true, true, true, 100) { ParameterRuleOverrides = [] };
+            var custom = new GetDepositHistoryOptions("C", true, true, true, 100)
+            {
+                ParameterRuleOverrides = [new(nameof(GetDepositsRequest.Asset), RequestParameterSupport.Required, "Custom")]
+            };
+
+            Assert.That(empty.ParameterRules, Is.SameAs(defaults));
+            var asset = defaults.Single(x => x.Name == nameof(GetDepositsRequest.Asset));
+            var changed = custom.ParameterRules.Single(x => x.Name == asset.Name);
+            Assert.That(asset.Support, Is.EqualTo(RequestParameterSupport.Optional));
+            Assert.That(changed.DefaultSupport, Is.EqualTo(asset.Support));
+            Assert.That(changed.Support, Is.EqualTo(RequestParameterSupport.Required));
+            Assert.That(changed.Description, Is.EqualTo("Custom"));
+            foreach (var rule in defaults.Where(x => x != asset))
+                Assert.That(custom.ParameterRules.Single(x => x.Name == rule.Name), Is.SameAs(rule));
+
+            Assert.Throws<NotSupportedException>(() => ((IList<RequestParameterDescription>)defaults)[0] = changed);
+            Assert.Throws<ArgumentException>(() => new GetAssetOptions("A", true)
+            {
+                ParameterRuleOverrides = [new("Unknown", RequestParameterSupport.Required)]
+            });
+        }
+
+        [Test]
+        public void ValidationUsesSharedDefaultsUntilPublicRulesAreAccessed()
+        {
+            var options = new GetAssetOptions("A", false);
+            var other = new GetAssetOptions("B", false);
+            var client = Mock.Of<IGetAsset>();
+            var request = new GetAssetRequest(null!);
+
+            Assert.That(options.ValidateRequest(request, client), Is.Not.Null);
+            Assert.That(options.ParameterRules, Is.SameAs(other.ParameterRules));
+
+            RequestParameterDescription[] rules = options.RequestParameterRules;
+            Assert.That(rules, Is.SameAs(options.RequestParameterRules));
+            Assert.That(rules[0], Is.Not.SameAs(other.ParameterRules[0]));
+            rules[0] = new RequestParameterDescription(RequestParameterSupport.Optional,
+                nameof(GetAssetRequest.Asset), typeof(string), "Asset", "BTC");
+
+            Assert.That(options.ValidateRequest(request, client), Is.Null);
+            Assert.That(other.ValidateRequest(request, client), Is.Not.Null);
+        }
+
+        [Test]
+        public void LegacyViewExposesOnlyInstanceOwnedOverrides()
+        {
+            var options = new GetDepositHistoryOptions("A", true, true, true, 100)
+            {
+                ParameterRuleOverrides = [new(nameof(GetDepositsRequest.Asset), RequestParameterSupport.Required, "Custom")]
+            };
+            var legacy = options.RequiredOptionalParameters.Single();
+            var rule = options.RequestParameterRules.Single(x => x.Name == nameof(GetDepositsRequest.Asset));
+            Assert.That(legacy, Is.SameAs(rule));
+            Assert.That(rule.Description, Is.EqualTo("Custom"));
+            Assert.That(rule.DefaultSupport, Is.EqualTo(RequestParameterSupport.Optional));
+            Assert.That(rule.Support, Is.EqualTo(RequestParameterSupport.Required));
+        }
+
+        [Test]
+        public void MutableExampleValuesAreIsolated()
+        {
+            var options = new SubscribeTradeOptions("A", false);
+            var other = new SubscribeTradeOptions("B", false);
+            var rule = options.RequestParameterRules.Single(x => x.Name == nameof(SubscribeTradeRequest.Symbols));
+            var example = (SharedSymbol[])rule.ExampleValue;
+            example[0].BaseAsset = "SOL";
+            rule.Description = "Changed";
+            rule.Aliases = ["Markets"];
+            rule.Aliases[0] = "Pairs";
+
+            var original = other.RequestParameterRules.Single(x => x.Name == rule.Name);
+            Assert.That(((SharedSymbol[])rule.ExampleValue)[0].BaseAsset, Is.EqualTo("SOL"));
+            Assert.That(((SharedSymbol[])original.ExampleValue)[0].BaseAsset, Is.EqualTo("ETH"));
+            Assert.That(original.Description, Is.Not.EqualTo(rule.Description));
+            Assert.That(original.Aliases, Is.Empty);
+        }
+
+        [Test]
+        public void ConcurrentReadersGetTheSameMutableArray()
+        {
+            var options = new GetAssetOptions("A", false);
+            var results = new RequestParameterDescription[32][];
+            Parallel.For(0, results.Length, i => results[i] = options.RequestParameterRules);
+            Assert.That(results, Is.All.SameAs(options.RequestParameterRules));
+        }
+
         [Test]
         public void AllSharedAPIOptions_ShouldListAllDefaultParametersInRequestParameterRules()
         {
@@ -43,7 +136,7 @@ namespace CryptoExchange.Net.UnitTests
                     continue;
                 }
 
-                var rules = (RequestParameterDescription[]?)defaultRulesField.GetValue(null);
+                var rules = (IReadOnlyList<RequestParameterDescription>?)defaultRulesField.GetValue(null);
                 if (rules == null)
                 {
                     failures.Add($"{optionsType.Name}: _defaultParameterRules is null");

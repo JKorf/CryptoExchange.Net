@@ -5,7 +5,7 @@ namespace CryptoExchange.Net.SharedApis
     /// <summary>
     /// Open interest
     /// </summary>
-    public record SharedOpenInterest
+    public record SharedOpenInterest : SharedModel
     {
         /// <summary>
         /// Current open interest

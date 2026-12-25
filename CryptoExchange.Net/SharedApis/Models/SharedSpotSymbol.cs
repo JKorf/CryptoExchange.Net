@@ -8,7 +8,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Symbol info
     /// </summary>
     [DebuggerDisplay("{DebugView,nq}")]
-    public record SharedSpotSymbol
+    public record SharedSpotSymbol : SharedModel
     {
         private string DebugView => $"{TradingMode} {(DisplayName ?? Name)} - {BaseAssetType} {BaseAssetSubType}";
 

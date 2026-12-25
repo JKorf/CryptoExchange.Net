@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -26,7 +27,7 @@ namespace CryptoExchange.Net.OrderBook.V2
     /// <summary>
     /// Base for order book implementations
     /// </summary>
-    public class ClientOrderBook : Interfaces.IClientOrderBook, IAsyncDisposable
+    public class ClientOrderBook : Interfaces.IClientOrderBook
     {
 #if NET9_0_OR_GREATER
         private readonly Lock _bookLock = new Lock();
@@ -34,8 +35,8 @@ namespace CryptoExchange.Net.OrderBook.V2
         private readonly object _bookLock = new object();
 #endif
 
-        private BookStatus _status;
-        private SyncStatus _syncStatus;
+        private BookStatus _status = BookStatus.Stopped;
+        private SyncStatus _syncStatus = SyncStatus.Idle;
         private UpdateSubscription? _subscription;
 
         private bool _attachedSubscriptionEvents;
@@ -49,7 +50,10 @@ namespace CryptoExchange.Net.OrderBook.V2
 
         private readonly ConcurrentQueue<object> _processQueue;
         private bool _validateChecksum;
-        private bool _firstUpdateAfterSnapshotDone;
+        /// <summary>
+        /// Whether the first update after a snapshot has been applied
+        /// </summary>
+        protected bool _firstUpdateAfterSnapshotDone;
         private bool _diposed;
         /// <summary>
         /// Sequence number result
@@ -116,7 +120,7 @@ namespace CryptoExchange.Net.OrderBook.V2
 
                 var old = _status;
                 _status = value;
-                //_logger.OrderBookStatusChanged(_api, _symbol, old, value);
+                _logger.OrderBookStatusChanged(_api, _symbol, old, value);
 
                 try
                 {
@@ -142,9 +146,9 @@ namespace CryptoExchange.Net.OrderBook.V2
                 {
                     var old = _syncStatus;
                     _syncStatus = value;
+                    _logger.OrderBookSyncStatusChanged(_api, _symbol, old, value);
                 }
 
-                //_logger.OrderBookStatusChanged(_api, _symbol, old, value);
                 try
                 {
                     OnSyncStatusChange?.Invoke(_syncStatus);
@@ -158,10 +162,13 @@ namespace CryptoExchange.Net.OrderBook.V2
         }
 
         /// <inheritdoc/>
-        public long LastSequenceNumber { get; private set; }
+        public long LastSequenceNumber { get; protected set; }
 
         /// <inheritdoc/>
         public SharedSymbol Symbol { get; }
+
+        /// <inheritdoc/>
+        public BookDataType DataType { get; }
 
         /// <inheritdoc/>
         public event Action<BookStatus>? OnStatusChange;
@@ -236,31 +243,75 @@ namespace CryptoExchange.Net.OrderBook.V2
         }
 
         /// <inheritdoc/>
-        public BookSnapshot GetLevels(int levels)
+        public BookSnapshot GetLevels(int levels) => GetLevels(levels, null);
+
+        /// <inheritdoc/>
+        public BookSnapshot GetLevels(int levels, decimal? mergeStep = null)
         {
             lock (_bookLock)
             {
                 return new BookSnapshot(
                     LastSequenceNumber,
-                    CopyLevels(_asks, levels),
-                    CopyLevels(_bids, levels));
+                    CopyLevels(_asks, levels, mergeStep),
+                    CopyLevels(_bids, levels, mergeStep));
             }
         }
 
-        private readonly ISubscribeOrderBookSocket? _snapshotApi;
-        private readonly ISubscribeIncrementalOrderBookSocket? _incrementalApi;
-        private readonly IGetOrderBookRest? _restSnapshotApi;
+        /// <inheritdoc/>
+        public BookSnapshot GetDepth(decimal percentage)
+        {
+            lock (_bookLock)
+            {
+                return new BookSnapshot(
+                   LastSequenceNumber,
+                   CopyPercentage(_asks, percentage),
+                   CopyPercentage(_bids, -percentage));
+            }
+        }
 
-        private BookConfig _config;
+        /// <summary>
+        /// Snapshot subscription API
+        /// </summary>
+        protected readonly ISubscribeOrderBookSocket? _snapshotApi;
+        /// <summary>
+        /// Incremental subscription API
+        /// </summary>
+        protected readonly ISubscribeIncrementalOrderBookSocket? _incrementalApi;
+        /// <summary>
+        /// Snapshot request API
+        /// </summary>
+        protected readonly IGetOrderBook? _restSnapshotApi;
+
+        /// <summary>
+        /// Config
+        /// </summary>
+        protected BookConfig _config;
         private Task? _recoverTask;
         private Task<CallResult>? _syncTask;
         private Task? _shutDownTask;
         private readonly object _shutDownLock = new object();
         private int _version;
-        private ExchangeParameters? _exchangeParameters;
+        /// <summary>
+        /// Exchange parameters
+        /// </summary>
+        protected ExchangeParameters? _exchangeParameters;
         private CancellationTokenRegistration? _ctRegistration;
-        private string _api;
-        private string _symbol;
+        /// <summary>
+        /// Snapshot size
+        /// </summary>
+        protected int? _snapshotSize;
+        /// <summary>
+        /// Incremental update size
+        /// </summary>
+        protected int? _incrementalSize;
+        /// <summary>
+        /// Api name
+        /// </summary>
+        protected string _api;
+        /// <summary>
+        /// Symbol name
+        /// </summary>
+        protected string _symbol;
 
         /// <summary>
         /// ctor
@@ -268,6 +319,7 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// <param name="logger">Logger to use</param>
         /// <param name="symbol">The symbol the order book is for</param>
         /// <param name="config">The book configuration</param>
+        /// <param name="dataType">The type of book this is</param>
         /// <param name="snapshotApi">The socket snapshot API</param>
         /// <param name="incrementalApi">The socket incremental API</param>
         /// <param name="restSnapshotApi">The REST snapshot API</param>
@@ -276,9 +328,10 @@ namespace CryptoExchange.Net.OrderBook.V2
             ILoggerFactory? logger,
             SharedSymbol symbol,
             BookConfig config,
+            BookDataType dataType,
             ISubscribeOrderBookSocket? snapshotApi = null, 
             ISubscribeIncrementalOrderBookSocket? incrementalApi = null,
-            IGetOrderBookRest? restSnapshotApi = null,
+            IGetOrderBook? restSnapshotApi = null,
             ExchangeParameters? exchangeParameters = null)
         {
             if (symbol == null)
@@ -304,8 +357,11 @@ namespace CryptoExchange.Net.OrderBook.V2
             }
 
             Exchange = _incrementalApi?.Exchange ?? _snapshotApi!.Exchange;
+            DataType = dataType;
 
             _config = config;
+            _snapshotSize = config.SnapshotDepth;
+            _incrementalSize = config.IncrementalDepth;
 
             _exchangeParameters = exchangeParameters;
             _processBuffer = new List<OrderBookUpdate>();
@@ -317,13 +373,13 @@ namespace CryptoExchange.Net.OrderBook.V2
             _symbol = symbol.BaseAsset + "/" + symbol.QuoteAsset;
             _api = symbol.TradingMode.ToString();
 
+            _logger = logger?.CreateLogger(Exchange) ?? NullLoggerFactory.Instance.CreateLogger(Exchange);
+
             Status = BookStatus.Stopped;
             SyncStatus = SyncStatus.Idle;
 
             _asks = new SortedList<decimal, decimal>();
             _bids = new SortedList<decimal, decimal>(new DescComparer<decimal>());
-
-            _logger = logger?.CreateLogger(Exchange) ?? NullLoggerFactory.Instance.CreateLogger(Exchange);
         }
 
         /// <summary>
@@ -442,7 +498,7 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// Shutdown procedure
         /// </summary>
         /// <returns></returns>
-        protected async Task ShutdownAsync()
+        protected virtual async Task ShutdownAsync()
         {
             await Task.Yield();
             Status = BookStatus.Stopping;
@@ -498,13 +554,13 @@ namespace CryptoExchange.Net.OrderBook.V2
             if (_incrementalApi != null)
             {
                 return await _incrementalApi.SubscribeToIncrementalOrderBookUpdatesAsync(
-                    new SubscribeOrderBookRequest(Symbol, exchangeParameters: _exchangeParameters), HandleUpdate, ct: ct).ConfigureAwait(false);
+                    new SubscribeOrderBookRequest(Symbol, limit: _incrementalSize, exchangeParameters: _exchangeParameters), HandleUpdate, ct: ct).ConfigureAwait(false);
             }
 
             return await _snapshotApi!.SubscribeToOrderBookUpdatesAsync(
                     new SubscribeOrderBookRequest(
                         Symbol,
-                        _config.Levels,
+                        _snapshotSize,
                         exchangeParameters: _exchangeParameters),
                     HandleUpdate,
                     ct: ct).ConfigureAwait(false);
@@ -533,13 +589,13 @@ namespace CryptoExchange.Net.OrderBook.V2
                     if (_incrementalApi.SubscribeIncrementalOrderBookOptions.UpdateType == SharedOrderBookSubscriptionType.OnlyIncremental)
                     {
                         // Only incremental, request REST snapshot
-                        // Wait up to 250ms until the first update has been received
+                        // Wait until the first update has been received
                         await WaitUntilFirstUpdateBufferedAsync(_config.MinFirstBufferedUpdateWait, _config.MaxFirstBufferedUpdateWait, ct).ConfigureAwait(false);
 
                         var snapshot = await _restSnapshotApi!.GetOrderBookAsync(
                             new GetOrderBookRequest(
                                 Symbol,
-                                _config.Levels,
+                                _snapshotSize,
                                 exchangeParameters: _exchangeParameters), 
                             ct: ct).ConfigureAwait(false);
 
@@ -582,7 +638,7 @@ namespace CryptoExchange.Net.OrderBook.V2
         protected virtual void HandleUpdate(DataEvent<SharedOrderBook> data)
         {
             var sequenceNumber = data.Data.SequenceNumber ?? data.SequenceNumber ?? data.DataTime?.Ticks ?? data.ReceiveTime.Ticks;
-            _processQueue.Enqueue(
+            Enqueue(
                     new OrderBookSnapshot
                     {
                         LocalDataTime = data.DataTimeLocal,
@@ -591,7 +647,6 @@ namespace CryptoExchange.Net.OrderBook.V2
                         Asks = data.Data.Asks.ToDictionary(x => x.Price, x => x.Quantity),
                         Bids = data.Data.Bids.ToDictionary(x => x.Price, x => x.Quantity)
                     });
-            _queueEvent.Set();
         }
 
         /// <summary>
@@ -602,7 +657,7 @@ namespace CryptoExchange.Net.OrderBook.V2
             var sequenceNumber = data.Data.SequenceNumber ?? data.SequenceNumber ?? data.DataTime?.Ticks ?? data.ReceiveTime.Ticks;
             if (data.UpdateType == SocketUpdateType.Snapshot)
             {
-                _processQueue.Enqueue(
+                Enqueue(
                     new OrderBookSnapshot
                     {
                         LocalDataTime = data.DataTimeLocal,
@@ -611,13 +666,12 @@ namespace CryptoExchange.Net.OrderBook.V2
                         Asks = data.Data.Asks.ToDictionary(x => x.Price, x => x.Quantity),
                         Bids = data.Data.Bids.ToDictionary(x => x.Price, x => x.Quantity)
                     });
-                _queueEvent.Set();
                 return;
             }
 
             if (data.Data.StartSequenceNumber == null)
             {
-                _processQueue.Enqueue(
+                Enqueue(
                     new OrderBookUpdate
                     {
                         LocalDataTime = data.DataTimeLocal,
@@ -627,12 +681,11 @@ namespace CryptoExchange.Net.OrderBook.V2
                         Asks = data.Data.Asks.ToDictionary(x => x.Price, x => x.Quantity),
                         Bids = data.Data.Bids.ToDictionary(x => x.Price, x => x.Quantity)
                     });
-                _queueEvent.Set();
                 return;
             }
             else
             {
-                _processQueue.Enqueue(
+                Enqueue(
                     new OrderBookUpdate
                     {
                         LocalDataTime = data.DataTimeLocal,
@@ -642,9 +695,26 @@ namespace CryptoExchange.Net.OrderBook.V2
                         Asks = data.Data.Asks.ToDictionary(x => x.Price, x => x.Quantity),
                         Bids = data.Data.Bids.ToDictionary(x => x.Price, x => x.Quantity)
                     });
-                _queueEvent.Set();
                 return;
             }
+        }
+
+        /// <summary>
+        /// Enqueue a snapshot
+        /// </summary>
+        protected void Enqueue(OrderBookSnapshot snapshot)
+        {
+            _processQueue.Enqueue(snapshot);
+            _queueEvent.Set();
+        }
+
+        /// <summary>
+        /// Enqueue an update
+        /// </summary>
+        protected void Enqueue(OrderBookUpdate snapshot)
+        {
+            _processQueue.Enqueue(snapshot);
+            _queueEvent.Set();
         }
 
         /// <summary>
@@ -723,7 +793,10 @@ namespace CryptoExchange.Net.OrderBook.V2
             }
         }
 
-        private List<(Action<BookSnapshot>[], BookSnapshot)>? ProcessSnapshot(OrderBookSnapshot item)
+        /// <summary>
+        /// Process update
+        /// </summary>
+        protected virtual List<(Action<BookSnapshot>[], BookSnapshot)>? ProcessSnapshot(OrderBookSnapshot item)
         {
             _asks.Clear();
             foreach (var ask in item.Asks)
@@ -771,7 +844,7 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// <summary>
         /// Check and empty the process buffer; see what entries to update the book with
         /// </summary>
-        protected SequenceNumberResult? ApplyBufferedUpdates()
+        protected virtual SequenceNumberResult? ApplyBufferedUpdates()
         {
             if (_processBuffer.Count == 0)
                 return null;
@@ -795,7 +868,10 @@ namespace CryptoExchange.Net.OrderBook.V2
             return result;
         }
 
-        private List<(Action<BookSnapshot>[], BookSnapshot)>? ProcessUpdate(OrderBookUpdate item)
+        /// <summary>
+        /// Process update
+        /// </summary>
+        protected virtual List<(Action<BookSnapshot>[], BookSnapshot)>? ProcessUpdate(OrderBookUpdate item)
         {
             if (!_snapshotApplied)
             {
@@ -836,7 +912,10 @@ namespace CryptoExchange.Net.OrderBook.V2
             return null;
         }
 
-        private SequenceNumberResult ProcessUpdate(
+        /// <summary>
+        /// Process update
+        /// </summary>
+        protected virtual SequenceNumberResult ProcessUpdate(
             long updateSequenceNumberStart,
             long updateSequenceNumberEnd,
             IDictionary<decimal, decimal> bids,
@@ -862,31 +941,17 @@ namespace CryptoExchange.Net.OrderBook.V2
                 return sequenceResult;
             }
 
-            var minUpdatedBidIndex = int.MaxValue;
-            var minUpdatedAskIndex = int.MaxValue;
-            foreach (var entry in bids)
-            {
-                UpdateValue(OrderBookEntryType.Bid, entry, out var updatedBidIndex);
-                if (updatedBidIndex != null && updatedBidIndex < minUpdatedBidIndex)
-                    minUpdatedBidIndex = updatedBidIndex.Value;
-            }
-
-            foreach (var entry in asks)
-            {
-                UpdateValue(OrderBookEntryType.Ask, entry, out var updatedAskIndex);
-                if (updatedAskIndex != null && updatedAskIndex < minUpdatedAskIndex)
-                    minUpdatedAskIndex = updatedAskIndex.Value;
-            }
+            ApplyUpdates(bids, asks, out var minUpdatedBidIndex, out var minUpdatedAskIndex);
 
             if (minUpdatedBidIndex != int.MaxValue || minUpdatedAskIndex != int.MaxValue)
                 changedFromEntryOn = Math.Min(minUpdatedBidIndex, minUpdatedAskIndex) + 1; // Index to top
 
-            if (_config.Levels.HasValue && _config.StrictLevels)
+            if (_snapshotSize.HasValue && _config.StrictLevels)
             {
-                while (_bids.Count > _config.Levels.Value)
+                while (_bids.Count > _snapshotSize.Value)
                     _bids.RemoveAt(_bids.Count - 1);
 
-                while (_asks.Count > _config.Levels.Value)
+                while (_asks.Count > _snapshotSize.Value)
                     _asks.RemoveAt(_asks.Count - 1);
             }
 
@@ -902,6 +967,32 @@ namespace CryptoExchange.Net.OrderBook.V2
             }
 
             return sequenceResult;
+        }
+
+        /// <summary>
+        /// Apply updates
+        /// </summary>
+        protected virtual void ApplyUpdates(
+            IDictionary<decimal, decimal> bids,
+            IDictionary<decimal, decimal> asks,
+            out int minUpdatedBidIndex,
+            out int minUpdatedAskIndex)
+        {
+            minUpdatedBidIndex = int.MaxValue;
+            minUpdatedAskIndex = int.MaxValue;
+            foreach (var entry in bids)
+            {
+                UpdateValue(OrderBookEntryType.Bid, entry, out var updatedBidIndex);
+                if (updatedBidIndex != null && updatedBidIndex < minUpdatedBidIndex)
+                    minUpdatedBidIndex = updatedBidIndex.Value;
+            }
+
+            foreach (var entry in asks)
+            {
+                UpdateValue(OrderBookEntryType.Ask, entry, out var updatedAskIndex);
+                if (updatedAskIndex != null && updatedAskIndex < minUpdatedAskIndex)
+                    minUpdatedAskIndex = updatedAskIndex.Value;
+            }
         }
 
         /// <summary>
@@ -975,7 +1066,10 @@ namespace CryptoExchange.Net.OrderBook.V2
             }
         }
 
-        private void Reset()
+        /// <summary>
+        /// Reset
+        /// </summary>
+        protected virtual void Reset()
         {
             _processBuffer.Clear();
             _queueEvent.Set();
@@ -995,7 +1089,10 @@ namespace CryptoExchange.Net.OrderBook.V2
             _firstUpdateAfterSnapshotDone = false;            
         }
 
-        private void StartRecovery()
+        /// <summary>
+        /// Start recovery
+        /// </summary>
+        protected virtual void StartRecovery()
         {
             if (_recoverTask != null && !_recoverTask.IsCompleted)
             {
@@ -1031,7 +1128,7 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// Dispose method
         /// </summary>
         /// <param name="disposing"></param>
-        protected virtual async ValueTask DisposeAsync(bool disposing)
+        private async ValueTask DisposeAsync(bool disposing)
         {
             if (_diposed)
             {
@@ -1066,7 +1163,7 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// <param name="timeout">Max wait time</param>
         /// <param name="ct">Cancellation token</param>
         /// <returns></returns>
-        protected async Task<CallResult> WaitForSyncedBook(TimeSpan timeout, CancellationToken ct)
+        protected virtual async Task<CallResult> WaitForSyncedBook(TimeSpan timeout, CancellationToken ct)
         {
             var startTime = DateTime.UtcNow;
             while (SyncStatus == SyncStatus.Syncing)
@@ -1092,7 +1189,7 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// <param name="maxWait">Max wait time</param>
         /// <param name="ct">Cancellation token</param>
         /// <returns></returns>
-        protected async Task<CallResult> WaitUntilFirstUpdateBufferedAsync(TimeSpan? minWait, TimeSpan maxWait, CancellationToken ct)
+        protected virtual async Task<CallResult> WaitUntilFirstUpdateBufferedAsync(TimeSpan? minWait, TimeSpan maxWait, CancellationToken ct)
         {
             var startWait = DateTime.UtcNow;
             if (!await _updateBufferedEvent.WaitAsync(maxWait, ct).ConfigureAwait(false))
@@ -1105,7 +1202,10 @@ namespace CryptoExchange.Net.OrderBook.V2
             return CallResult.Ok();
         }
 
-        private SequenceNumberResult ValidateBufferSequenceNumber(long startSequenceNumber, long endSequenceNumber)
+        /// <summary>
+        /// Validate buffer sequence
+        /// </summary>
+        protected virtual SequenceNumberResult ValidateBufferSequenceNumber(long startSequenceNumber, long endSequenceNumber)
         {
             if (endSequenceNumber <= LastSequenceNumber)
                 // Buffered update is from before the snapshot, ignore
@@ -1122,7 +1222,10 @@ namespace CryptoExchange.Net.OrderBook.V2
             return SequenceNumberResult.Ok;
         }
 
-        private SequenceNumberResult ValidateLiveSequenceNumber(long sequenceNumber)
+        /// <summary>
+        /// Validate sequence
+        /// </summary>
+        protected virtual SequenceNumberResult ValidateLiveSequenceNumber(long sequenceNumber)
         {
             if (sequenceNumber < LastSequenceNumber
                 && (_firstUpdateAfterSnapshotDone || !_config.SkipSequenceCheckFirstUpdateAfterSnapshotSet))
@@ -1174,12 +1277,64 @@ namespace CryptoExchange.Net.OrderBook.V2
         }
 
         private static IReadOnlyDictionary<decimal, decimal> CopyLevels(
-            SortedList<decimal, decimal> levels, int depth)
+            SortedList<decimal, decimal> levels, int depth, decimal? mergeStep = null)
         {
+            if (mergeStep <= 0)
+                throw new ArgumentOutOfRangeException(nameof(mergeStep));
+
             var size = Math.Min(levels.Count, depth);
             var copy = new Dictionary<decimal, decimal>(size);
-            for (var i = 0; i < size; i++)
-                copy.Add(levels.Keys[i], levels.Values[i]);
+            if (mergeStep is not decimal step)
+            {
+                for (var i = 0; i < size; i++)
+                    copy.Add(levels.Keys[i], levels.Values[i]);
+
+                return copy;
+            }
+
+            if (size == 0)
+                return copy;
+
+            var rounding = levels.Comparer.Compare(0m, 1m) < 0 ? RoundingType.Up : RoundingType.Down;
+            foreach (var level in levels)
+            {
+                var price = ExchangeHelpers.RoundToStep(level.Key, step, rounding);
+                if (copy.TryGetValue(price, out var quantity))
+                {
+                    copy[price] = quantity + level.Value;
+                    continue;
+                }
+
+                if (copy.Count == size)
+                    break;
+
+                copy.Add(price, level.Value);
+            }
+
+            return copy;
+        }
+
+        private static IReadOnlyDictionary<decimal, decimal> CopyPercentage(
+            SortedList<decimal, decimal> levels, decimal percentage)
+        {
+            var copy = new Dictionary<decimal, decimal>();
+            var referencePrice = levels.First().Key;
+            if (referencePrice == 0)
+                return copy;
+
+            var targetPrice = referencePrice * (1.0m + (percentage / 100));
+
+            for (var i = 0; i < levels.Count; i++)
+            {
+                var price = levels.Keys[i];
+                if ((percentage > 0 && price > targetPrice)
+                    || (percentage < 0 && price < targetPrice))
+                {
+                    break;
+                }
+
+                copy.Add(price, levels.Values[i]);
+            }
 
             return copy;
         }
@@ -1305,11 +1460,13 @@ namespace CryptoExchange.Net.OrderBook.V2
         {
             var stringBuilder = new StringBuilder();
             var book = Book;
-            stringBuilder.AppendLine($"{Exchange} - {Symbol}");
+            stringBuilder.AppendLine($"{Exchange} - {Symbol.TradingMode} - {Symbol.BaseAsset}/{Symbol.QuoteAsset}");
             stringBuilder.AppendLine($"Update time local:     {UpdateTime:HH:mm:ss.fff} ({Math.Round((DateTime.UtcNow - UpdateTime).TotalMilliseconds)}ms ago)");
             stringBuilder.AppendLine($"Data timestamp server: {UpdateServerTime:HH:mm:ss.fff}");
             stringBuilder.AppendLine($"Data timestamp local:  {UpdateLocalTime:HH:mm:ss.fff}");
             stringBuilder.AppendLine($"Data age:              {DataAge?.TotalMilliseconds}ms");
+            stringBuilder.AppendLine($"Bids:                  {book.Bids.Count}");
+            stringBuilder.AppendLine($"Asks:                  {book.Asks.Count}");
             stringBuilder.AppendLine();
             stringBuilder.AppendLine($"   Ask quantity       Ask price | Bid price       Bid quantity");
             for (var i = 0; i < numberOfEntries; i++)

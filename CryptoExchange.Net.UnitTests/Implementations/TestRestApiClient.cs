@@ -36,11 +36,11 @@ namespace CryptoExchange.Net.UnitTests.Implementations
 
         internal void SetNextResponse(string data, HttpStatusCode code)
         {
-            var expectedBytes = Encoding.UTF8.GetBytes(data);
-            var responseStream = new MemoryStream();
-            responseStream.Write(expectedBytes, 0, expectedBytes.Length);
-            responseStream.Seek(0, SeekOrigin.Begin);
+            SetNextResponse(new MemoryStream(Encoding.UTF8.GetBytes(data)), code);
+        }
 
+        internal void SetNextResponse(Stream responseStream, HttpStatusCode code)
+        {
             var response = new TestResponse(code, responseStream);
             var request = new TestRequest(response);
 
@@ -48,12 +48,13 @@ namespace CryptoExchange.Net.UnitTests.Implementations
             RequestFactory = factory;
         }
 
-        internal async Task<HttpResult<T>> GetResponseAsync<T>(HttpMethod? httpMethod = null, Parameters? collection = null, RateLimitGate? rateLimitGate = null)
+        internal async Task<HttpResult<T>> GetResponseAsync<T>(HttpMethod? httpMethod = null, Parameters? collection = null, RateLimitGate? rateLimitGate = null, bool allowEmptyResponse = false)
         {
             var definition = new RequestDefinition(BaseAddress, "/path", httpMethod ?? HttpMethod.Get)
             {
                 Weight = rateLimitGate == null ? 0 : 1,
-                RateLimitGate = rateLimitGate
+                RateLimitGate = rateLimitGate,
+                AllowEmptyResponse = allowEmptyResponse
             };
             return await SendAsync<T>(definition, collection ?? new Parameters(new ParameterSerializationSettings()), default);
         }

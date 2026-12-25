@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 
 namespace CryptoExchange.Net.SharedApis
 {
@@ -19,14 +20,31 @@ namespace CryptoExchange.Net.SharedApis
         /// Request parameter rules for the capability. The rules differ per exchange API and can be used to
         /// dynamically discover and adjust the request parameters for a capability.
         /// </summary>
-        public RequestParameterDescription[] RequestParameterRules { get; private set; } = [];
+        public RequestParameterDescription[] RequestParameterRules
+        {
+            get
+            {
+                var rules = ParameterRules;
+                if (rules is RequestParameterDescription[] owned)
+                    return owned;
+
+                // Publish one mutable array per instance, even when callers discover rules concurrently.
+                var copy = rules.Select(rule => rule.Copy()).ToArray();
+                var previous = Interlocked.CompareExchange(ref _parameterRules, copy, rules);
+                return previous as RequestParameterDescription[] ?? copy;
+            }
+        }
+
+        // Read-only collections may share descriptions. Arrays are owned by this instance.
+        private IReadOnlyList<RequestParameterDescription> _parameterRules;
+        internal IReadOnlyList<RequestParameterDescription> ParameterRules => Volatile.Read(ref _parameterRules);
+
         /// <summary>
         /// Exchange parameter rules for the capability. These are parameters specific to the exchange API and
         /// must be provided in the request via the ExchangeParameters property of the request object.
         /// </summary>
         public ExchangeParameterDescription[] ExchangeParameterRules { get; set; } = [];
 
-        private readonly RequestParameterDescription[] _defaultParameterRules;
         private readonly TradingMode[]? _applicableTradingModes;
 
 
@@ -95,7 +113,7 @@ namespace CryptoExchange.Net.SharedApis
         {
             init
             {
-                RequestParameterRules = CombineParameters(_defaultParameterRules, value);
+                _parameterRules = CombineParameters(_parameterRules, value);
             }
         }
         /// <summary>
@@ -127,13 +145,9 @@ namespace CryptoExchange.Net.SharedApis
             OperationName = operationName;
             NeedsAuthentication = needAuthentication;
 
-            _defaultParameterRules = defaultParameterRules
-                .Select(x => x.WithSupport(x.DefaultSupport))
-                .ToArray();
-
-            RequestParameterRules = CombineParameters(
-                _defaultParameterRules,
-                Array.Empty<RequestParameterRuleOverride>());
+            _parameterRules = defaultParameterRules is DefaultParameterRules defaults
+                ? defaults
+                : defaultParameterRules.Select(rule => rule.Copy()).ToArray();
 
             _applicableTradingModes = applicableTradingModes?.Distinct().ToArray();
         }
@@ -149,18 +163,18 @@ namespace CryptoExchange.Net.SharedApis
             SupportedTradingModes = supportedModes.Distinct().ToArray();
         }
 
-        private RequestParameterDescription[] CombineParameters(
-            RequestParameterDescription[] defaultParameters,
-            IEnumerable<RequestParameterRuleOverride> overrideParameters
-            )
+        private static IReadOnlyList<RequestParameterDescription> CombineParameters(
+            IReadOnlyList<RequestParameterDescription> defaultParameters,
+            RequestParameterRuleOverride[] overrideParameters)
         {
-            var result = defaultParameters
-                .Select(x => x.WithSupport(x.DefaultSupport))
-                .ToList();
+            if (overrideParameters.Length == 0)
+                return defaultParameters;
+
+            var result = defaultParameters.ToArray();
 
             foreach (var item in overrideParameters)
             {
-                var index = result.FindIndex(
+                var index = Array.FindIndex(result,
                     x => x.Name == item.ParameterName);
 
                 if (index == -1)
@@ -173,7 +187,7 @@ namespace CryptoExchange.Net.SharedApis
                 result[index] = result[index].WithOverride(item);
             }
 
-            return result.ToArray();
+            return Array.AsReadOnly(result);
         }
 
         /// <summary>
@@ -224,10 +238,11 @@ namespace CryptoExchange.Net.SharedApis
                 sb.Append("  Notes:                          ");
                 sb.AppendLine(RequestNotes);
             }
-            if (RequestParameterRules.Any())
+            var rules = ParameterRules;
+            if (rules.Count != 0)
             {
                 sb.AppendLine($"  Request parameters:");
-                foreach (var param in RequestParameterRules)
+                foreach (var param in rules)
                     sb.AppendLine($"    {param}");
             }
             if (ExchangeParameterRules.Any())
@@ -285,8 +300,10 @@ namespace CryptoExchange.Net.SharedApis
             if (NeedsAuthentication && !client.Authenticated)
                 return new NoApiCredentialsError();
 
-            foreach (var param in RequestParameterRules)
+            var rules = ParameterRules;
+            for (var i = 0; i < rules.Count; i++)
             {
+                var param = rules[i];
                 var property = _requestProperties.Single(x => x.Name == param.Name);
                 var value = property.GetValue(request);
 

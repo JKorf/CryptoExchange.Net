@@ -35,11 +35,13 @@ namespace BlazorClient
             });
 
             services.AddAster();
+            services.AddBackpack();
             services.AddBingX();
             services.AddBitfinex();
             services.AddBitget();
             services.AddBitstamp();
             services.AddBitunix();
+            services.AddBitvavo();
             services.AddBloFin();
             services.AddBybit();
             services.AddCoinbase();

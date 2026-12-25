@@ -7,7 +7,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Funding fee payment
     /// </summary>
     [DebuggerDisplay("[{Timestamp}] {Symbol,nq} {Fee} {Asset,nq}")]
-    public record SharedFundingFee
+    public record SharedFundingFee : SharedModel
     {
         /// <summary>
         /// Id

@@ -12,7 +12,7 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Retrieve basic info for all assets and the networks they support for withdrawals/deposits";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = [];
+        private static readonly DefaultParameterRules _defaultParameterRules = new([]);
 
         /// <summary>
         /// ctor
