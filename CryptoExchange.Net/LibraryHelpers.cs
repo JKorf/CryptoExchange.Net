@@ -94,7 +94,8 @@ namespace CryptoExchange.Net
 
         private static Dictionary<string, string> _defaultClientReferences = new Dictionary<string, string>()
         {
-            { "Backpack", "cad49397-e8f9-4b3b-b70f-100e33562a84" },
+            { "Backpack.Key", "e56c1803-2309-436a-9653-5ecb785a4c05" },
+            { "Backpack.Id", "2290" },
             { "Binance.Spot", "x-VICEW9VV" },
             { "Binance.Futures", "x-d63tKbx3" },
             { "BingX", "easytrading" },
