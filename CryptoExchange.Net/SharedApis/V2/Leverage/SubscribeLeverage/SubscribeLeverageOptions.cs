@@ -12,10 +12,10 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Subscribe to futures leverage updates";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<SubscribeLeverageRequest>.Optional(x => x.TradingMode, "Filter leverage updates by trading mode", TradingMode.PerpetualLinear),
-        };
+        ]);
 
         /// <summary>
         /// ctor
