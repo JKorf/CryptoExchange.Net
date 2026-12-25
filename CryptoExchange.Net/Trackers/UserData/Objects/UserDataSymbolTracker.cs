@@ -68,7 +68,13 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
 
                 var requestedSymbols = new Dictionary<string, SharedSymbol>();
                 foreach (var item in symbols)
-                    requestedSymbols[item.Name] = item.SharedSymbol;
+                {
+                    // Same as ExchangeSymbolCache, which doesn't change the casing of the assets
+                    requestedSymbols[item.Name] = new SharedSymbol(item.TradingMode, item.BaseAsset, item.QuoteAsset, item.Name)
+                    {
+                        DeliverTime = (item as SharedFuturesSymbol)?.DeliveryTime
+                    };
+                }
 
                 _requestedSymbols = requestedSymbols;
                 return _requestedSymbols.TryGetValue(symbolName, out symbol) ? symbol : null;
