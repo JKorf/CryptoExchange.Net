@@ -186,9 +186,8 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                 _connected = value;
                 if (!_connected)
                     _wasDisconnected = true;
-
-                // Polling depends on whether we're connected, so check again
-                _pollWaitEvent.Set();
+                else
+                    _pollWaitEvent.Set();
 
                 OnConnectedChange?.Invoke(_connected);
             }
@@ -535,6 +534,12 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
 
                 if (_lastDataTimeBeforeDisconnect == null && _lastPollSuccess)
                     _lastDataTimeBeforeDisconnect = _subscription!.LastReceiveTime;
+
+                // The poll interval depends on this, so change it before triggering
+                Connected = false;
+
+                // When changing to pending (disconnected) trigger polling to start checking
+                _pollWaitEvent.Set();
             }
 
             Connected = newState == SubscriptionStatus.Subscribed;
