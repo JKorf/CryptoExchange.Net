@@ -319,7 +319,8 @@ namespace CryptoExchange.Net.Sockets.Default
             Properties = new Dictionary<string, object>();
 
             _socket = socketFactory.CreateWebsocket(logger, this, parameters);
-            _logger.SocketCreatedForAddress(_socket.Id, parameters.Uri.ToString());
+            var logUri = ApiClient.ClientOptions.LogSensitiveData ? parameters.Uri.ToString() : parameters.Uri.Scheme + "://" + parameters.Uri.Host + "/****";
+            _logger.SocketCreatedForAddress(_socket.Id, logUri);
 
             _socket.OnRequestSent += HandleRequestSentAsync;
             _socket.OnRequestRateLimited += HandleRequestRateLimitedAsync;
@@ -542,7 +543,7 @@ namespace CryptoExchange.Net.Sockets.Default
                 originalData = Encoding.UTF8.GetString(data);
 #endif
 
-                if (_logger.IsEnabled(LogLevel.Trace))
+                if (_logger.IsEnabled(LogLevel.Trace) && ApiClient.ClientOptions.LogSensitiveData)
                     _logger.ReceivedData(SocketId, originalData);
             }
 
@@ -550,7 +551,8 @@ namespace CryptoExchange.Net.Sockets.Default
             if (typeIdentifier == null)
             {
                 // Both deserialization type and identifier null, can't process
-                _logger.LogWarning("Failed to evaluate message. Data: {Message}", Encoding.UTF8.GetString(data.ToArray()));
+                if (_logger.IsEnabled(LogLevel.Warning))
+                    _logger.LogWarning("Failed to evaluate message. Data: {Message}", ApiClient.MaskIfSensitiveLoggingDisabled(originalData ?? Encoding.UTF8.GetString(data.ToArray())));
                 return;
             }
 
@@ -560,7 +562,8 @@ namespace CryptoExchange.Net.Sockets.Default
                 if (!ApiClient.HandleUnhandledMessage(this, typeIdentifier, data))
                 {
                     // No handler found for identifier either, can't process
-                    _logger.LogWarning("Failed to determine message type for identifier {Identifier}. Data: {Message}", typeIdentifier, Encoding.UTF8.GetString(data.ToArray()));
+                    if (_logger.IsEnabled(LogLevel.Warning))
+                        _logger.LogWarning("Failed to determine message type for identifier {Identifier}. Data: {Message}", typeIdentifier, ApiClient.MaskIfSensitiveLoggingDisabled(originalData ?? Encoding.UTF8.GetString(data.ToArray())));
                 }
 
                 return;
@@ -572,9 +575,9 @@ namespace CryptoExchange.Net.Sockets.Default
                 if (routingEntry.IsStringOutput)
                 {
 #if NETSTANDARD2_0
-                    result = Encoding.UTF8.GetString(data.ToArray());
+                    result = originalData ?? Encoding.UTF8.GetString(data.ToArray());
 #else
-                    result = Encoding.UTF8.GetString(data);
+                    result = originalData ?? Encoding.UTF8.GetString(data);
 #endif
                 }
                 else
@@ -584,35 +587,37 @@ namespace CryptoExchange.Net.Sockets.Default
             }
             catch(Exception ex)
             {
-                _logger.LogWarning(ex, "Deserialization failed. Data: {Message}", Encoding.UTF8.GetString(data.ToArray()));
+                if (_logger.IsEnabled(LogLevel.Warning))
+                    _logger.LogWarning(ex, "Deserialization failed. Data: {Message}", ApiClient.MaskIfSensitiveLoggingDisabled(originalData ?? Encoding.UTF8.GetString(data.ToArray())));
                 return;
             }
 
             if (result == null)
             {
                 // Deserialize error
-                _logger.LogWarning("Deserialization returned null. Data: {Message}", Encoding.UTF8.GetString(data.ToArray()));
+                if (_logger.IsEnabled(LogLevel.Warning))
+                    _logger.LogWarning("Deserialization returned null. Data: {Message}", ApiClient.MaskIfSensitiveLoggingDisabled(originalData ?? Encoding.UTF8.GetString(data.ToArray())));
                 return;
             }
 
             var topicFilter = messageConverter.GetTopicFilter(result);
-            var processed = false;
-            foreach (var handler in routingEntry.Handlers)
-            {
-                var thisHandled = handler.Handle(typeIdentifier, topicFilter, this, receiveTime, originalData, result);
-                if (thisHandled)
-                    processed = true;
-            }
+            var processed = routingEntry.Handle(typeIdentifier, topicFilter, this, receiveTime, originalData, result);
 
             if (!processed)
             {
                 if (!ApiClient.HandleUnhandledMessage(this, typeIdentifier, data))
                 {
-                    _logger.ReceivedMessageNotMatchedToAnyListener(
-                        SocketId,
-                        typeIdentifier,
-                        topicFilter!,
-                        string.Join(",", _listeners.SelectMany(x => x.MessageRouter.Routes.Where(x => x.TypeIdentifier == typeIdentifier).Select(x => x.TopicFilter ?? "[null]"))));
+                    if (_logger.IsEnabled(LogLevel.Warning))
+                    {
+                        _logger.ReceivedMessageNotMatchedToAnyListener(
+                            SocketId,
+                            typeIdentifier,
+                            ApiClient.MaskIfSensitiveLoggingDisabled(topicFilter!),
+                            string.Join(",",
+                                _listeners
+                                    .SelectMany(x => x.MessageRouter.Routes.Where(x => x.TypeIdentifier == typeIdentifier)
+                                    .Select(x => (x.SensitiveTopicFilter && !ApiClient.ClientOptions.LogSensitiveData) ? "[****]" : x.TopicFilter ?? "[null]"))));
+                    }
                 }
             }
         }
@@ -1015,7 +1020,11 @@ namespace CryptoExchange.Net.Sockets.Default
                 return CallResult.Fail(new WebError("Failed to send message, socket no longer open"));
             }
 
-            _logger.SendingData(SocketId, requestId, data);
+            if (ApiClient.ClientOptions.LogSensitiveData)
+                _logger.SendingData(SocketId, requestId, data);
+            else
+                _logger.SendingDataSensitive(SocketId, requestId, data.Length);
+
             try
             {
                 if (!_socket.Send(requestId, data, weight))
@@ -1414,7 +1423,8 @@ namespace CryptoExchange.Net.Sockets.Default
 
         private void UpdateRoutingTable()
         {
-            _routingTable.Update(_listeners);
+            lock (_listenersLock)
+                _routingTable.Update(_listeners);
         }
 
         private void AddMessageProcessor(IMessageProcessor processor)

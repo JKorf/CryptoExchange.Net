@@ -10,8 +10,8 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Place a new futures trigger order";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<PlaceFuturesTriggerOrderRequest>.Required(x => x.Symbol, "The symbol to place the trigger order on", new SharedSymbol(TradingMode.PerpetualLinear, "ETH", "USDT")),
             RequestParameterRule<PlaceFuturesTriggerOrderRequest>.Optional(x => x.ClientOrderId, "The client order id", "123"),
             RequestParameterRule<PlaceFuturesTriggerOrderRequest>.Required(x => x.OrderDirection, "The direction of the order when triggered", SharedTriggerOrderDirection.Enter),
@@ -26,7 +26,7 @@ namespace CryptoExchange.Net.SharedApis
             RequestParameterRule<PlaceFuturesTriggerOrderRequest>.Optional(x => x.Leverage, "The leverage for the position", 10m),
             RequestParameterRule<PlaceFuturesTriggerOrderRequest>.Optional(x => x.TriggerPriceType, "The price type used to trigger the order", SharedTriggerPriceType.LastPrice),
             RequestParameterRule<PlaceFuturesTriggerOrderRequest>.Optional(x => x.ReduceOnly, "Whether the order is reduce only", true),
-        };
+        ]);
 
         /// <summary>
         /// When true the API holds the funds until the order is triggered or canceled. When false the funds will only be required when the order is triggered and will fail if the funds are not available at that time.

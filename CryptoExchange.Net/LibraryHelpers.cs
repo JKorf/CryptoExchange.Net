@@ -94,16 +94,15 @@ namespace CryptoExchange.Net
 
         private static Dictionary<string, string> _defaultClientReferences = new Dictionary<string, string>()
         {
+            { "Backpack.Key", "e56c1803-2309-436a-9653-5ecb785a4c05" },
+            { "Backpack.Id", "2290" },
             { "Binance.Spot", "x-VICEW9VV" },
             { "Binance.Futures", "x-d63tKbx3" },
             { "BingX", "easytrading" },
             { "Bitfinex", "kCCe-CNBO" },
             { "Bitget", "6x21p" },
-            { "BitMart", "EASYTRADING0001" },
-            { "BitMEX", "Sent from JKorf" },
             { "BloFin", "5c07cf695885c282" },
             { "Bybit", "Zx000356" },
-            { "CoinEx", "x-147866029-" },
             { "GateIo", "copytraderpw" },
             { "HTX", "AA1ef14811" },
             { "Kucoin.FuturesName", "Easytradingfutures" },
@@ -112,6 +111,7 @@ namespace CryptoExchange.Net
             { "Kucoin.SpotKey", "f8ae62cb-2b3d-420c-8c98-e1c17dd4e30a" },
             { "Mexc", "EASYT" },
             { "OKX", "1425d83a94fbBCDE" },
+            { "Toobit", "179622325715404" },
             { "Weex", "b-WEEX111124-" },
             { "XT", "4XWeqN10M1fcoI5L" },
         };
@@ -160,6 +160,25 @@ namespace CryptoExchange.Net
                 key += "." + topic;
 
             return _defaultClientReferences.TryGetValue(key, out var id) ? id : throw new KeyNotFoundException($"{exchange} not found in configuration");
+        }
+
+        /// <summary>
+        /// Get the client reference for an exchange if available
+        /// </summary>
+        public static bool TryGetClientReference(Func<string?> optionsReference, string exchange, string? topic, out string? clientReference)
+        {
+            var optionsValue = optionsReference();
+            if (!string.IsNullOrEmpty(optionsValue))
+            {
+                clientReference = optionsValue!;
+                return true;
+            }
+
+            var key = exchange;
+            if (topic != null)
+                key += "." + topic;
+
+            return _defaultClientReferences.TryGetValue(key, out clientReference);
         }
 
         /// <summary>

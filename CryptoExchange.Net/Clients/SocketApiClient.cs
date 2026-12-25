@@ -800,7 +800,7 @@ namespace CryptoExchange.Net.Clients
             }
 
             if (connectionAddress.Data != address)
-                _logger.ConnectionAddressSetTo(connectionAddress.Data!);
+                _logger.ConnectionAddressSetTo(MaskIfSensitiveLoggingDisabled(connectionAddress.Data!));
 
             // Create new socket connection
             var socketConnection = new SocketConnection(_logger, SocketFactory, GetWebSocketParameters(connectionAddress.Data!), this);
@@ -844,7 +844,7 @@ namespace CryptoExchange.Net.Clients
             }
 
             if (connectionAddress.Data != address)
-                _logger.ConnectionAddressSetTo(connectionAddress.Data!);
+                _logger.ConnectionAddressSetTo(MaskIfSensitiveLoggingDisabled(connectionAddress.Data!));
 
             // Create new socket connection
             var socketConnection = connectionFactory.CreateHighPerfConnection<TUpdateType>(_logger, SocketFactory, GetWebSocketParameters(connectionAddress.Data!), this);
@@ -935,7 +935,8 @@ namespace CryptoExchange.Net.Clients
                 Proxy = ClientOptions.Proxy,
                 Timeout = ApiOptions.SocketNoDataTimeout ?? ClientOptions.SocketNoDataTimeout,
                 ReceiveBufferSize = ClientOptions.ReceiveBufferSize,
-                RequirePermessageDeflate = false
+                RequirePermessageDeflate = false,
+                LogSensitiveData = ClientOptions.LogSensitiveData,
             };
 
         /// <summary>

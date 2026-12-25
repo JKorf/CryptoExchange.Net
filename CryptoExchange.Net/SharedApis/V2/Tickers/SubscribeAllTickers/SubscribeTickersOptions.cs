@@ -8,10 +8,10 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Subscribe to price ticker updates for all symbols";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<SubscribeAllTickersRequest>.Optional(x => x.TradingMode, "Filter ticker updates by trading mode", TradingMode.Spot),
-        };
+        ]);
 
         /// <summary>
         /// Type of ticker calculation

@@ -9,7 +9,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Ledger entry
     /// </summary>
     [DebuggerDisplay("[{Timestamp}] {DeltaQuantity} {Asset,nq}")]
-    public record SharedLedgerEntry
+    public record SharedLedgerEntry : SharedModel
     {
         /// <summary>
         /// The id of the entry

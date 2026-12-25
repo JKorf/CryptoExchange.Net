@@ -61,7 +61,8 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         }
 
         /// <inheritdoc />
-        protected override string GetKey(SharedUserTrade item) => item.Id;
+        protected override string GetKey(SharedUserTrade item) =>
+            item.SharedSymbol == null ? item.Id : item.SharedSymbol.BaseAsset + item.SharedSymbol.QuoteAsset + item.Id;
         /// <inheritdoc />
         protected override bool? CheckIfUpdateShouldBeApplied(SharedUserTrade existingItem, SharedUserTrade updateItem) => false;
         /// <inheritdoc />

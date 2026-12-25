@@ -24,10 +24,6 @@ namespace CryptoExchange.Net.Converters.SystemTextJson
         private static SortedDictionary<int, List<ArrayPropertyInfo>>? _typePropertyInfo;
 
         /// <inheritdoc />
-#if NET5_0_OR_GREATER
-        [UnconditionalSuppressMessage("AssemblyLoadTrimming", "IL3050:RequiresUnreferencedCode", Justification = "JsonSerializerOptions provided here has TypeInfoResolver set")]
-        [UnconditionalSuppressMessage("AssemblyLoadTrimming", "IL2026:RequiresUnreferencedCode", Justification = "JsonSerializerOptions provided here has TypeInfoResolver set")]
-#endif
         public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
         {
             if (value == null)
@@ -87,7 +83,7 @@ namespace CryptoExchange.Net.Converters.SystemTextJson
                     }
                     else
                     {
-                        JsonSerializer.Serialize(writer, objValue, typeOptions ?? options);
+                        JsonSerializer.Serialize(writer, objValue, (typeOptions ?? options).GetTypeInfo(objValue.GetType()));
                     }
                 }
             }
@@ -105,14 +101,8 @@ namespace CryptoExchange.Net.Converters.SystemTextJson
             return ParseObject(ref reader, result, options);
         }
 
+        private static T ParseObject(ref Utf8JsonReader reader, T result, JsonSerializerOptions options)
 
-#if NET5_0_OR_GREATER
-        [UnconditionalSuppressMessage("AssemblyLoadTrimming", "IL3050:RequiresUnreferencedCode", Justification = "JsonSerializerOptions provided here has TypeInfoResolver set")]
-        [UnconditionalSuppressMessage("AssemblyLoadTrimming", "IL2026:RequiresUnreferencedCode", Justification = "JsonSerializerOptions provided here has TypeInfoResolver set")]
-        private static T ParseObject(ref Utf8JsonReader reader, T result, JsonSerializerOptions options)
-#else
-        private static T ParseObject(ref Utf8JsonReader reader, T result, JsonSerializerOptions options)
-#endif
         {
             if (reader.TokenType != JsonTokenType.StartArray)
                 throw new CeDeserializationException("Not an array");
@@ -151,7 +141,7 @@ namespace CryptoExchange.Net.Converters.SystemTextJson
                         }
 
                         var doc = JsonDocument.ParseValue(ref reader);
-                        value = doc.Deserialize(attribute.PropertyInfo.PropertyType, attribute.JsonSerializerOptions);
+                        value = doc.Deserialize(attribute.JsonSerializerOptions.GetTypeInfo(attribute.PropertyInfo.PropertyType));
                     }
                     else if (attribute.DefaultDeserialization)
                     {
@@ -166,7 +156,7 @@ namespace CryptoExchange.Net.Converters.SystemTextJson
                             JsonTokenType.True => true,
                             JsonTokenType.String => reader.GetString(),
                             JsonTokenType.Number => reader.GetDecimal(),
-                            JsonTokenType.StartObject => JsonSerializer.Deserialize(ref reader, attribute.TargetType, options),
+                            JsonTokenType.StartObject => JsonSerializer.Deserialize(ref reader, options.GetTypeInfo(attribute.TargetType)),
                             _ => throw new CeDeserializationException($"Array deserialization of type {reader.TokenType} not supported"),
                         };
                     }
@@ -199,13 +189,7 @@ namespace CryptoExchange.Net.Converters.SystemTextJson
               || type == typeof(decimal);
         }
 
-#if NET5_0_OR_GREATER
-        [UnconditionalSuppressMessage("AssemblyLoadTrimming", "IL3050:RequiresUnreferencedCode", Justification = "JsonSerializerOptions provided here has TypeInfoResolver set")]
-        [UnconditionalSuppressMessage("AssemblyLoadTrimming", "IL2026:RequiresUnreferencedCode", Justification = "JsonSerializerOptions provided here has TypeInfoResolver set")]
         private static SortedDictionary<int, List<ArrayPropertyInfo>> CacheTypeAttributes()
-#else
-        private static SortedDictionary<int, List<ArrayPropertyInfo>> CacheTypeAttributes()
-#endif
         {
             var result = new SortedDictionary<int, List<ArrayPropertyInfo>>();
             var properties = typeof(T).GetProperties();

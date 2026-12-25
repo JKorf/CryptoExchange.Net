@@ -1,6 +1,7 @@
-﻿using System;
-using CryptoExchange.Net.Objects;
+﻿using CryptoExchange.Net.Objects;
+using CryptoExchange.Net.OrderBook.V2;
 using Microsoft.Extensions.Logging;
+using System;
 
 namespace CryptoExchange.Net.Logging.Extensions
 {
@@ -9,6 +10,8 @@ namespace CryptoExchange.Net.Logging.Extensions
     public static class SymbolOrderBookLoggingExtensions
     {
         private static readonly Action<ILogger, string, string, OrderBookStatus, OrderBookStatus, Exception?> _orderBookStatusChanged;
+        private static readonly Action<ILogger, string, string, BookStatus, BookStatus, Exception?> _clientOrderBookStatusChanged;
+        private static readonly Action<ILogger, string, string, OrderBook.V2.SyncStatus, OrderBook.V2.SyncStatus, Exception?> _clientOrderBookSyncStatusChanged;
         private static readonly Action<ILogger, string, string, Exception?> _orderBookStarting;
         private static readonly Action<ILogger, string, string, Exception?> _orderBookStoppedStarting;
         private static readonly Action<ILogger, string, string, Exception?> _orderBookStopping;
@@ -149,6 +152,15 @@ namespace CryptoExchange.Net.Logging.Extensions
                 new EventId(5022, "OrderBookUpdateSkippedStartEnd"),
                 "{Api} order book {Symbol} update skipped #{SequenceStart}-#{SequenceEnd}, currently at #{LastSequenceNumber}");
 
+            _clientOrderBookStatusChanged = LoggerMessage.Define<string, string, BookStatus, BookStatus>(
+               LogLevel.Information,
+               new EventId(5023, "ClientOrderBookStatusChanged"),
+               "{Api} order book {Symbol} run status changed: {PreviousStatus} => {NewStatus}");
+
+            _clientOrderBookSyncStatusChanged = LoggerMessage.Define<string, string, OrderBook.V2.SyncStatus, OrderBook.V2.SyncStatus>(
+               LogLevel.Information,
+               new EventId(5024, "ClientOrderBookSyncStatusChanged"),
+               "{Api} order book {Symbol} sync status changed: {PreviousStatus} => {NewStatus}");
         }
 
         public static void OrderBookStatusChanged(this ILogger logger, string api, string symbol, OrderBookStatus previousStatus, OrderBookStatus newStatus)
@@ -254,6 +266,15 @@ namespace CryptoExchange.Net.Logging.Extensions
         public static void OrderBookUpdateSkipped(this ILogger logger, string api, string symbol, long sequenceStart, long sequenceEnd, long lastSequenceNumber)
         {
             _orderBookUpdateSkippedStartEnd(logger, api, symbol, sequenceStart, sequenceEnd, lastSequenceNumber, null);
+        }
+
+        public static void OrderBookStatusChanged(this ILogger logger, string api, string symbol, BookStatus previousStatus, BookStatus newStatus)
+        {
+            _clientOrderBookStatusChanged(logger, api, symbol, previousStatus, newStatus, null);
+        }
+        public static void OrderBookSyncStatusChanged(this ILogger logger, string api, string symbol, OrderBook.V2.SyncStatus previousStatus, OrderBook.V2.SyncStatus newStatus)
+        {
+            _clientOrderBookSyncStatusChanged(logger, api, symbol, previousStatus, newStatus, null);
         }
     }
 }

@@ -12,8 +12,8 @@ namespace CryptoExchange.Net.SharedApis
         /// <inheritdoc />
         public override string Description => "Place a new futures order";
 
-        private static readonly RequestParameterDescription[] _defaultParameterRules = new[]
-        {
+        private static readonly DefaultParameterRules _defaultParameterRules = new(
+        [
             RequestParameterRule<PlaceFuturesOrderRequest>.Required(x => x.Symbol, "The symbol to place the order on", new SharedSymbol(TradingMode.PerpetualLinear, "ETH", "USDT")),
             RequestParameterRule<PlaceFuturesOrderRequest>.Required(x => x.Side, "The order side", SharedOrderSide.Buy),
             RequestParameterRule<PlaceFuturesOrderRequest>.Required(x => x.OrderType, "The order type", SharedOrderType.Limit),
@@ -27,7 +27,7 @@ namespace CryptoExchange.Net.SharedApis
             RequestParameterRule<PlaceFuturesOrderRequest>.Optional(x => x.Leverage, "The leverage for the position", 10m),
             RequestParameterRule<PlaceFuturesOrderRequest>.Optional(x => x.TakeProfitPrice, "The take profit price", 1.1m),
             RequestParameterRule<PlaceFuturesOrderRequest>.Optional(x => x.StopLossPrice, "The stop loss price", 0.9m),
-        };
+        ]);
 
         /// <summary>
         /// Whether or not the API supports setting take profit / stop loss with the order

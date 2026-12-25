@@ -1,22 +1,21 @@
-﻿using System;
+﻿using CryptoExchange.Net.Converters;
+using CryptoExchange.Net.Converters.SystemTextJson;
+using CryptoExchange.Net.Testing.Exceptions;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using CryptoExchange.Net.Converters;
-using CryptoExchange.Net.Converters.SystemTextJson;
-using CryptoExchange.Net.Testing.Exceptions;
-
-#pragma warning disable IL2026
-#pragma warning disable IL2070
-#pragma warning disable IL2075
-#pragma warning disable IL3050
 
 namespace CryptoExchange.Net.Testing.Comparers
 {
+#if NET8_0_OR_GREATER
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Testing infrastructure is not intended for AOT.")]
+#endif
     internal class SystemTextJsonComparer
     {
         internal static List<Exception> CompareData(
@@ -202,7 +201,8 @@ namespace CryptoExchange.Net.Testing.Comparers
             if (property is null)
             {
                 // Property not found
-                outputExceptions.Add(new MissingPropertyException(method, obj.GetType().Name, prop.Name, prop.Value.ValueKind == JsonValueKind.Null ? "[null]" : prop.Value.ToString()));
+                if (ignoreProperties?.Contains(prop.Name) != true)
+                    outputExceptions.Add(new MissingPropertyException(method, obj.GetType().Name, prop.Name, prop.Value.ValueKind == JsonValueKind.Null ? "[null]" : prop.Value.ToString()));
                 return;
             }
 

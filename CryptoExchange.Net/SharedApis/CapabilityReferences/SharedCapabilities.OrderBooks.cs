@@ -14,7 +14,7 @@ namespace CryptoExchange.Net.SharedApis
             /// <summary>
             /// Get an order book capability.
             /// </summary>
-            public static SharedRestCapability<IGetOrderBook, IGetOrderBookRest> GetOrderBook { get; } = new();
+            public static SharedRestSocketCapability<IGetOrderBook, IGetOrderBookRest, IGetOrderBookSocket> GetOrderBook { get; } = new();
 
             /// <summary>
             /// Get a book ticker capability.

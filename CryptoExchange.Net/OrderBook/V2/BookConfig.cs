@@ -10,9 +10,13 @@ namespace CryptoExchange.Net.OrderBook.V2
     public class BookConfig
     {
         /// <summary>
-        /// The amount of levels for this book
+        /// The amount of levels for the snapshot for this book. 
         /// </summary>
-        public int? Levels { get; set; }
+        public int? SnapshotDepth { get; set; }
+        /// <summary>
+        /// The amount of levels for the update stream for this book.
+        /// </summary>
+        public int? IncrementalDepth { get; set; }
 
         /// <summary>
         /// Whether levels should be strictly enforced. For example, when an order book has 25 levels and a new update comes in which pushes
@@ -42,5 +46,14 @@ namespace CryptoExchange.Net.OrderBook.V2
         /// Max wait time for an order book to reach synced status
         /// </summary>
         public TimeSpan SyncTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+        /// <summary>
+        /// ctor
+        /// </summary>
+        public BookConfig(int? snapshotLevels, int? incrementalLevels)
+        {
+            SnapshotDepth = snapshotLevels;
+            IncrementalDepth = incrementalLevels;
+        }
     }
 }

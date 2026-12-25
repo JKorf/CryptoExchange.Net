@@ -28,6 +28,7 @@ Full list of all libraries part of the CryptoExchange.Net ecosystem. Consider us
 |![BitMart](https://raw.githubusercontent.com/JKorf/BitMart.Net/refs/heads/main/BitMart.Net/Icon/icon.png)|BitMart|CEX|[JKorf/BitMart.Net](https://github.com/JKorf/BitMart.Net)|[![Nuget version](https://img.shields.io/nuget/v/BitMart.net.svg?style=flat-square)](https://www.nuget.org/packages/BitMart.Net)|[Link](https://www.bitmart.com/invite/JKorfAPI/en-US)|30%|
 |![Bitstamp](https://raw.githubusercontent.com/JKorf/Bitstamp.Net/refs/heads/main/Bitstamp.Net/Icon/icon.png)|Bitstamp|CEX|[JKorf/Bitstamp.Net](https://github.com/JKorf/Bitstamp.Net)|[![Nuget version](https://img.shields.io/nuget/v/Bitstamp.net.svg?style=flat-square)](https://www.nuget.org/packages/Bitstamp.Net)|-|-|
 |![Bitunix](https://raw.githubusercontent.com/JKorf/Bitunix.Net/refs/heads/main/Bitunix.Net/Icon/icon.png)|Bitunix|CEX|[JKorf/Bitunix.Net](https://github.com/JKorf/Bitunix.Net)|[![Nuget version](https://img.shields.io/nuget/v/Bitunix.net.svg?style=flat-square)](https://www.nuget.org/packages/Bitunix.Net)|-|-|
+|![Bitvavo](https://raw.githubusercontent.com/JKorf/Bitvavo.Net/main/Bitvavo.Net/Icon/icon.png)|Bitvavo|CEX|[JKorf/Bitvavo.Net](https://github.com/JKorf/Bitvavo.Net)|[![Nuget version](https://img.shields.io/nuget/v/JKorf.Bitvavo.Net.svg?style=flat-square)](https://www.nuget.org/packages/JKorf.Bitvavo.Net)|-|-|
 |![BloFin](https://raw.githubusercontent.com/JKorf/BloFin.Net/refs/heads/main/BloFin.Net/Icon/icon.png)|BloFin|CEX|[JKorf/BloFin.Net](https://github.com/JKorf/BloFin.Net)|[![Nuget version](https://img.shields.io/nuget/v/BloFin.net.svg?style=flat-square)](https://www.nuget.org/packages/BloFin.Net)|-|-|
 |![Bybit](https://raw.githubusercontent.com/JKorf/Bybit.Net/refs/heads/main/ByBit.Net/Icon/icon.png)|Bybit|CEX|[JKorf/Bybit.Net](https://github.com/JKorf/Bybit.Net)|[![Nuget version](https://img.shields.io/nuget/v/Bybit.net.svg?style=flat-square)](https://www.nuget.org/packages/Bybit.Net)|[Link](https://partner.bybit.com/b/jkorf)|-|
 |![Coinbase](https://raw.githubusercontent.com/JKorf/Coinbase.Net/refs/heads/main/Coinbase.Net/Icon/icon.png)|Coinbase|CEX|[JKorf/Coinbase.Net](https://github.com/JKorf/Coinbase.Net)|[![Nuget version](https://img.shields.io/nuget/v/JKorf.Coinbase.Net.svg?style=flat-square)](https://www.nuget.org/packages/JKorf.Coinbase.Net)|[Link](https://advanced.coinbase.com/join/T6H54H8)|-|
@@ -116,6 +117,52 @@ Various:
   * PlatformInfo now required support environment names in the constructor
 
 ## Release notes
+* Version 13.10.1 - 25 Dec 2026
+    * Added mergeStep parameter to GetLevels method on (I)ClientOrderBook
+    * Updated some AOT warning handling
+    * Fixed potential deserialization error on ObjectOrArrayConverter with empty array response
+    * Fixed test comparer ignoring ignoreProperties for missing properties check
+
+* Version 13.10.0 - 21 Dec 2026
+    * Added cacheDefinition parameter to RequestDefinitionCache.GetOrCreate to prevent request definition caching for dynamic requests
+    * Added some extension methods
+    * Updated RequestDefinitionCache to cache max 256 requests per instance
+
+* Version 13.9.0 - 17 Dec 2026
+    * Added AllowEmptyResponse in RequestDefinition to allow either a json or empty response
+    * Added Rest time offset check before semaphore to skip locking
+    * Updated Shared API parameters/description initialization to reduce memory overhead
+
+* Version 13.8.0 - 15 Dec 2026
+    * Added IAsyncDisposable to TokenLease to ease usage for queries
+    * Added DateTimeSerialization.Rfc3339SecondString for Rfc3339 in seconds precision
+    * Added TryGetClientReference to LibraryHelpers
+
+* Version 13.7.0 - 11 Dec 2026
+    * Added LogSensitiveData client option to mask (potentially) sensitive log values
+    * Updated some log calls
+    * Updated .net package dependency versions from 11.0.0 to 11.0.1 (10.0.1 to 10.0.16 for .net 8/9) to fix CVE 
+    * Moved IAsyncDisposable from ClientOrderBook to IClientOrderBook so it can be called on the interface
+    * Fixed CloseAsync call on websocket connection waiting on reconnect delay
+
+* Version 13.6.0 - 07 Dec 2026
+    Added GetSupportedDepth, DepthSupport to GetOrderBookOptions, SubscribeOrderBookOptions and SubscribeIncrementalOrderBookOptions
+    Added IGetOrderBookSocket Shared interface
+    Added SharedModel as base model for Shared API response models
+      Adds AdditionalData to each model allowing for API specific additional data
+    Updated ClientOrderBook and ClientOrderBookFactory
+    Updated WebSocket receive logic, improving multipart message performance
+    Updated WebSocket routing to improve performance for connections with multiple topic filtered subscriptions
+    Removed some WebSocket logging overhead for warnings when logging not enabled
+
+* Version 13.5.0 - 01 Dec 2026
+    * Added exceedBehaviour parameter to RateLimitAdmission for overriding what happens when limit is triggered
+    * Added Exchange and IsSupported to (I)ClientOrderBookFactory
+    * Added SupportsFull to Shared book options
+    * Enabled ClientOrderBook status logs
+    * Fixed order and user trade trackers mixing up items with the same id on different symbols
+    * Fixed bug in ForceIfFound websocket message handling
+
 * Version 13.4.0 - 27 Nov 2026
     * Updated subscription overlap detection, fixing some issues
       * Subscriptions which are covered by an earlier subscription use the same data

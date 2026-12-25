@@ -8,9 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Binance.Net" Version="13.8.0" />
-    <PackageReference Include="BitMart.Net" Version="4.5.0" />
-    <PackageReference Include="JK.OKX.Net" Version="5.8.0" />
+    <PackageReference Include="BackpackExchange.Net" Version="1.0.0" />
+    <PackageReference Include="Binance.Net" Version="13.12.0" />
+    <PackageReference Include="JK.OKX.Net" Version="5.12.0" />
   </ItemGroup>
 
 </Project>

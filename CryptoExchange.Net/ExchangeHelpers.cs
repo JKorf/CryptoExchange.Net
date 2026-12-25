@@ -157,7 +157,7 @@ namespace CryptoExchange.Net
             return step;
         }
 
-        private static decimal RoundToStep(
+        internal static decimal RoundToStep(
             decimal value,
             decimal step,
             RoundingType roundingType)

@@ -73,6 +73,13 @@ namespace CryptoExchange.Net.Objects
         public bool TryParseOnNonSuccess { get; set; }
 
         /// <summary>
+        /// Return <c>default(T)</c> for a successful HTTP response with an empty body.
+        /// Use a nullable response type when an absent value should be represented by null.
+        /// Defaults to false.
+        /// </summary>
+        public bool AllowEmptyResponse { get; set; }
+
+        /// <summary>
         /// Connection id
         /// </summary>
         public int? ConnectionId { get; set; }

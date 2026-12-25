@@ -3,7 +3,7 @@
     /// <summary>
     /// Symbol model
     /// </summary>
-    public record SharedSymbolModel
+    public record SharedSymbolModel : SharedModel
     {
         /// <summary>
         /// SharedSymbol, only filled when the related GetSpotSymbolsAsync or GetFuturesSymbolsAsync method has been called previously

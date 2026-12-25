@@ -7,7 +7,7 @@ namespace CryptoExchange.Net.SharedApis
     /// Asset info
     /// </summary>
     [DebuggerDisplay("{Name,nq} - {Networks.Length} network(s)")]
-    public record SharedAsset
+    public record SharedAsset : SharedModel
     {
         /// <summary>
         /// Name of the asset
