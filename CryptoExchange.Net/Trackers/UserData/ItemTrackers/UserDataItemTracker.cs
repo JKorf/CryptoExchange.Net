@@ -532,7 +532,8 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
 
                 if (_lastDataTimeBeforeDisconnect == null)
                 {
-                    _lastDataTimeBeforeDisconnect = _subscription!.LastReceiveTime;
+                    // After a failed resubscribe the last receive time is from the new connection, so continue from the last poll
+                    _lastDataTimeBeforeDisconnect = Connected ? _subscription!.LastReceiveTime : _lastPollTime;
 
                     // When changing to pending (disconnected) trigger polling to start checking
                     _pollWaitEvent.Set();
