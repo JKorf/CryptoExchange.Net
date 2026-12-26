@@ -71,6 +71,10 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         /// </summary>
         protected bool _lastPollSuccess;
         /// <summary>
+        /// Since when polling has been failing without a disconnect in between
+        /// </summary>
+        protected DateTime? _pollFailingSince;
+        /// <summary>
         /// Whether first polling was done
         /// </summary>
         protected bool _firstPollDone;
@@ -166,11 +170,37 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
             }
 
             if (_pollIntervalConnected == TimeSpan.Zero)
-                // No polling interval
-                return null;
+                // No polling interval, only try again if the last poll failed
+                return GetRetryDelay();
 
             // Wait for next poll
             return _pollIntervalConnected;
+        }
+
+        private TimeSpan? GetRetryDelay()
+        {
+            if (_pollFailingSince == null)
+                return null;
+
+            // A very long interval can be used to disable polling, same as zero
+            if (_pollIntervalDisconnected <= TimeSpan.Zero || _pollIntervalDisconnected > TimeSpan.FromDays(1))
+                return null;
+
+            // Wait as long as it has been failing, so a symbol which keeps failing isn't requested all the time
+            var now = DateTime.UtcNow;
+            var delay = now - _pollFailingSince.Value;
+            if (delay > TimeSpan.FromMinutes(15))
+                delay = TimeSpan.FromMinutes(15);
+            if (delay < _pollIntervalDisconnected)
+                delay = _pollIntervalDisconnected;
+
+            // Data older than the retention time was removed and would be raised as new again
+            // Add a minute since the data gets older while it's requested
+            var dataAge = now - (_lastDataTimeBeforeDisconnect ?? _lastPollTime ?? _startTime ?? now);
+            if (dataAge + delay + TimeSpan.FromMinutes(1) > _retentionTime)
+                return null;
+
+            return delay;
         }
 
 
@@ -484,10 +514,14 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                         continue;
                 }
 
+                if (_wasDisconnected)
+                    _pollFailingSince = null;
+
                 if (Connected)
                     _wasDisconnected = false;
 
                 _lastPollSuccess = false;
+                _pollFailingSince ??= DateTime.UtcNow;
 
                 try
                 {
@@ -496,6 +530,8 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                     _initialPollDoneEvent.Set();
                     _lastPollAttempt = DateTime.UtcNow;
                     _lastPollSuccess = !anyError;
+                    if (!anyError)
+                        _pollFailingSince = null;
 
                     if (anyError && currentlyFirstPoll && _pollAtStart)
                     {
