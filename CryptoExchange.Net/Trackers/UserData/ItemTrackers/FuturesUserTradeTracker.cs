@@ -4,6 +4,7 @@ using CryptoExchange.Net.SharedApis;
 using CryptoExchange.Net.Trackers.UserData.Objects;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -20,7 +21,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         private readonly ISubscribeUserTradesSocket? _socketClient;
         private readonly ExchangeParameters? _exchangeParameters;
         private readonly TimeSpan _pollOverlapPeriod = TimeSpan.FromSeconds(3);
-        private Dictionary<SharedSymbol, (DateTime StartTime, DateTime EndTime)> _missedPeriods = new Dictionary<SharedSymbol, (DateTime StartTime, DateTime EndTime)>();
+        private ConcurrentDictionary<SharedSymbol, (DateTime StartTime, DateTime EndTime)> _missedPeriods = new();
 
         internal Func<string[]>? GetTrackedOrderIds { get; set; }
 
@@ -49,13 +50,17 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
 
         internal void ClearDataForSymbol(SharedSymbol symbol)
         {
-            // Else its old trades are raised again when the symbol is added back
-            _missedPeriods = _missedPeriods
-                .Where(x => x.Key.TradingMode != symbol.TradingMode
-                    || x.Key.BaseAsset != symbol.BaseAsset
-                    || x.Key.QuoteAsset != symbol.QuoteAsset
-                    || x.Key.DeliverTime != symbol.DeliverTime)
-                .ToDictionary(x => x.Key, x => x.Value);
+            // Old trades would otherwise be raised again when the symbol is added back
+            foreach (var period in _missedPeriods)
+            {
+                if (period.Key.TradingMode == symbol.TradingMode
+                    && period.Key.BaseAsset == symbol.BaseAsset
+                    && period.Key.QuoteAsset == symbol.QuoteAsset
+                    && period.Key.DeliverTime == symbol.DeliverTime)
+                {
+                    _missedPeriods.TryRemove(period.Key, out _);
+                }
+            }
 
             foreach (var order in _store)
             {
@@ -83,7 +88,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         protected override async Task<bool> DoPollAsync()
         {
             var anyError = false;
-            var missedPeriods = new Dictionary<SharedSymbol, (DateTime StartTime, DateTime EndTime)>();
+            var missedPeriods = new ConcurrentDictionary<SharedSymbol, (DateTime StartTime, DateTime EndTime)>();
             var fromTimeTrades = GetTradesRequestStartTime();
             var updatedPollTime = DateTime.UtcNow;
             foreach (var symbol in _symbolTracker.GetTrackedSymbols())
@@ -147,7 +152,8 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         private bool CanStillRequest(DateTime startTime)
         {
             // Trades older than the retention time were removed and would be raised as new again
-            var age = DateTime.UtcNow.AddMinutes(1) - startTime;
+            // Add a minute since the trades get older while they're requested
+            var age = DateTime.UtcNow - startTime + TimeSpan.FromMinutes(1);
             var maxAge = _restClient.GetFuturesUserTradeHistoryOptions.MaxAge;
             return age < _retentionTime && (maxAge == null || age < maxAge);
         }
