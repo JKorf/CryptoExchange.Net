@@ -232,6 +232,9 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                     _initialPollingError ??= openOrdersResult.Error;
                     if (!_firstPollDone)
                         return anyError;
+
+                    // Without a response the orders can still be open
+                    openOrders.AddRange(Values.Where(x => x.Status == SharedOrderStatus.Open));
                 }
                 else
                 {
@@ -258,6 +261,9 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                         _initialPollingError ??= openOrdersResult.Error;
                         if (!_firstPollDone)
                             break;
+
+                        // Without a response the orders can still be open
+                        openOrders.AddRange(Values.Where(x => x.Status == SharedOrderStatus.Open && x.SharedSymbol!.BaseAsset == symbol.BaseAsset && x.SharedSymbol.QuoteAsset == symbol.QuoteAsset));
                     }
                     else
                     {
