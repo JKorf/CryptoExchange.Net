@@ -691,7 +691,7 @@ namespace CryptoExchange.Net.Sockets.Default
         /// Close a subscription on this connection. If all subscriptions on this connection are closed the connection gets closed as well
         /// </summary>
         /// <param name="subscription">Subscription to close</param>
-        /// <param name="ct">Cancellation token</param>
+        /// <param name="ct">Cancellation token, can be used to stop waiting for the unsubscribe response</param>
         /// <returns></returns>
         public async Task CloseAsync(Subscription subscription, CancellationToken ct)
         {
@@ -713,7 +713,7 @@ namespace CryptoExchange.Net.Sockets.Default
             }
         }
 
-        private async Task CloseSubscriptionAsync(Subscription subscription, CancellationToken ct)
+        private async Task CloseSubscriptionAsync(Subscription subscription, CancellationToken ct = default)
         {
             if (subscription.Status == SubscriptionStatus.Closed)
                 return;
@@ -1265,7 +1265,7 @@ namespace CryptoExchange.Net.Sockets.Default
                 if (subscription.Status == SubscriptionStatus.Subscribing)
                     subscription.Status = SubscriptionStatus.Pending;
                 if (newSubscription)
-                    await CloseSubscriptionAsync(subscription, default).ConfigureAwait(false);
+                    await CloseSubscriptionAsync(subscription).ConfigureAwait(false);
                 return WebSocketResult.Fail(ApiClient.Exchange, subQueryResult.Error!);
             }
 
