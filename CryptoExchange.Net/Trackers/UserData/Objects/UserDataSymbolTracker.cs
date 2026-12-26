@@ -20,7 +20,7 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
         private readonly object _symbolLock = new object();
         private readonly Func<CancellationToken, Task<SharedSpotSymbol[]?>>? _requestSymbols;
         private readonly SemaphoreSlim _requestSymbolsLock = new SemaphoreSlim(1, 1);
-        private readonly TimeSpan _requestSymbolsInterval = TimeSpan.FromMinutes(1);
+        private readonly Dictionary<string, int> _unlistedSymbols = new Dictionary<string, int>();
         private Dictionary<string, SharedSymbol> _requestedSymbols = new Dictionary<string, SharedSymbol>();
         private DateTime? _lastSymbolsRequest;
 
@@ -44,7 +44,7 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
 
         /// <summary>
         /// Get the SharedSymbol for a symbol name which wasn't known when the update was parsed, for example a symbol listed after the tracker started.
-        /// The symbols are requested again at most once per minute.
+        /// The symbols are requested again at most once per minute, and less often for a name that still isn't listed.
         /// </summary>
         internal async Task<SharedSymbol?> GetSymbolAsync(string? symbolName, CancellationToken ct)
         {
@@ -57,7 +57,12 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
                 if (_requestedSymbols.TryGetValue(symbolName, out var symbol))
                     return symbol;
 
-                if (_lastSymbolsRequest != null && DateTime.UtcNow - _lastSymbolsRequest < _requestSymbolsInterval)
+                // Some names are never listed, so each request without the name doubles the time until the next one
+                if (!_unlistedSymbols.TryGetValue(symbolName, out var requestCount))
+                    _unlistedSymbols[symbolName] = 0;
+
+                var requestInterval = TimeSpan.FromMinutes(Math.Min(Math.Pow(2, requestCount), 10));
+                if (_lastSymbolsRequest != null && DateTime.UtcNow - _lastSymbolsRequest < requestInterval)
                     return null;
 
                 _lastSymbolsRequest = DateTime.UtcNow;
@@ -77,6 +82,14 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
                 }
 
                 _requestedSymbols = requestedSymbols;
+                foreach (var name in _unlistedSymbols.Keys.ToList())
+                {
+                    if (requestedSymbols.ContainsKey(name))
+                        _unlistedSymbols.Remove(name);
+                    else
+                        _unlistedSymbols[name]++;
+                }
+
                 return _requestedSymbols.TryGetValue(symbolName, out symbol) ? symbol : null;
             }
             finally
