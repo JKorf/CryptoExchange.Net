@@ -277,10 +277,17 @@ namespace CryptoExchange.Net.Objects.Sockets
         /// Close the subscription
         /// </summary>
         /// <returns></returns>
-        public Task CloseAsync()
+        public Task CloseAsync() => CloseAsync(default);
+
+        /// <summary>
+        /// Close the subscription
+        /// </summary>
+        /// <param name="ct">Cancellation token, can be used to stop waiting for the unsubscribe response</param>
+        /// <returns></returns>
+        public Task CloseAsync(CancellationToken ct)
         {
             if (_connection != null)
-                return _connection.CloseAsync(_subscription);
+                return _connection.CloseAsync(_subscription, ct);
 
             return _manualSubscription!.CloseAsync();
         }
