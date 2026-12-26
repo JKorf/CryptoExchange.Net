@@ -50,7 +50,6 @@ namespace CryptoExchange.Net.RateLimiting
             CancellationToken ct)
         {
             await _semaphore.WaitAsync(ct).ConfigureAwait(false);
-            bool release = true;
             _waitingCount++;
             try
             {
@@ -58,15 +57,12 @@ namespace CryptoExchange.Net.RateLimiting
             }
             catch (TaskCanceledException tce)
             {
-                // The semaphore has already been released if the task was cancelled
-                release = false;
                 return CallResult.Fail(new CancellationRequestedError(tce));
             }
             finally
             {
                 _waitingCount--;
-                if (release)
-                    _semaphore.Release();
+                _semaphore.Release();
             }
         }
 
@@ -85,7 +81,6 @@ namespace CryptoExchange.Net.RateLimiting
             CancellationToken ct)
         {
             await _semaphore.WaitAsync(ct).ConfigureAwait(false);
-            bool release = true;
             _waitingCount++;
             try
             {
@@ -93,15 +88,12 @@ namespace CryptoExchange.Net.RateLimiting
             }
             catch (TaskCanceledException tce)
             {
-                // The semaphore has already been released if the task was cancelled
-                release = false;
                 return CallResult.Fail(new CancellationRequestedError(tce));
             }
             finally
             {
                 _waitingCount--;
-                if (release)
-                    _semaphore.Release();
+                _semaphore.Release();
             }
         }
 
@@ -140,8 +132,6 @@ namespace CryptoExchange.Net.RateLimiting
                 if (result.Delay != TimeSpan.Zero)
                 {
                     // Delay is needed and limit behaviour is to wait for the request to be under the limit
-                    _semaphore.Release();
-
                     var description = 
                         result.Limit == null 
                             ? guard.Description 
@@ -155,9 +145,18 @@ namespace CryptoExchange.Net.RateLimiting
                     else
                         logger.RateLimitDelayingRequest(itemId, definition.Path, result.Delay, guard.Name, description);
 
-                    RateLimitTriggered?.Invoke(new RateLimitEvent(itemId, _name, guard.Description, definition, result.Current, requestWeight, result.Limit, result.Period, result.Delay, rateLimitingBehaviour));
-                    await Task.Delay((int)result.Delay.TotalMilliseconds + 1, ct).ConfigureAwait(false);
-                    await _semaphore.WaitAsync(ct).ConfigureAwait(false);
+                    _semaphore.Release();
+                    try
+                    {
+                        RateLimitTriggered?.Invoke(new RateLimitEvent(itemId, _name, guard.Description, definition, result.Current, requestWeight, result.Limit, result.Period, result.Delay, rateLimitingBehaviour));
+                        await Task.Delay((int)result.Delay.TotalMilliseconds + 1, ct).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        // Also needed when cancelled, because the calling method always releases the semaphore
+                        await _semaphore.WaitAsync().ConfigureAwait(false);
+                    }
+
                     return await CheckGuardsAsync(guards, logger, itemId, type, definition, apiKey, requestWeight, rateLimitingBehaviour, keySuffix, allowedRateRatio, ct).ConfigureAwait(false);
                 }
             }
