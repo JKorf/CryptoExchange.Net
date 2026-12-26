@@ -374,6 +374,10 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
 
         private async Task ProcessOrders(SharedSymbol symbol, HashSet<string> openOrderKeys, SharedSpotOrder[] closedOrdersResult)
         {
+            // The key includes the symbol, so resolve symbols listed after the start before comparing keys
+            foreach (var order in closedOrdersResult)
+                order.SharedSymbol ??= await _symbolTracker.GetSymbolAsync(order.Symbol, _cts?.Token ?? default).ConfigureAwait(false);
+
             // Filter orders to only include where close time is after the start time
             var relevantOrders = closedOrdersResult!.Where(x =>
                 (x.UpdateTime != null && x.UpdateTime >= _startTime) // Updated after the tracker start time
