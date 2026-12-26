@@ -49,6 +49,14 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
 
         internal void ClearDataForSymbol(SharedSymbol symbol)
         {
+            // Else its old trades are raised again when the symbol is added back
+            _missedPeriods = _missedPeriods
+                .Where(x => x.Key.TradingMode != symbol.TradingMode
+                    || x.Key.BaseAsset != symbol.BaseAsset
+                    || x.Key.QuoteAsset != symbol.QuoteAsset
+                    || x.Key.DeliverTime != symbol.DeliverTime)
+                .ToDictionary(x => x.Key, x => x.Value);
+
             foreach (var order in _store)
             {
                 if (order.Value.SharedSymbol!.TradingMode == symbol.TradingMode
@@ -91,7 +99,10 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                         break;
 
                     // The last poll time moves on when another symbol succeeds, so remember what to request again
-                    missedPeriods[symbol] = (hasMissedPeriod ? missedPeriod.StartTime : fromTimeTrades, updatedPollTime);
+                    var missedStartTime = hasMissedPeriod ? missedPeriod.StartTime : fromTimeTrades;
+                    // Some exchanges reject a request for more than 7 days
+                    var missedEndTime = updatedPollTime - missedStartTime > TimeSpan.FromDays(7) ? missedStartTime.AddDays(7) : updatedPollTime;
+                    missedPeriods[symbol] = (missedStartTime, missedEndTime);
                     continue;
                 }
 
