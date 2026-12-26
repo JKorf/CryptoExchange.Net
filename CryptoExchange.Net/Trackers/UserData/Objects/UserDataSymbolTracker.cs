@@ -19,10 +19,12 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
         private readonly bool _onlyTrackProvidedSymbols;
         private readonly object _symbolLock = new object();
         private readonly Func<CancellationToken, Task<SharedSpotSymbol[]?>>? _requestSymbols;
-        private readonly SemaphoreSlim _requestSymbolsLock = new SemaphoreSlim(1, 1);
+        private readonly object _requestSymbolsLock = new object();
+        private readonly TimeSpan _maxRequestWaitTime = TimeSpan.FromSeconds(5);
         private readonly Dictionary<string, int> _unlistedSymbols = new Dictionary<string, int>();
         private Dictionary<string, SharedSymbol> _requestedSymbols = new Dictionary<string, SharedSymbol>();
         private DateTime? _lastSymbolsRequest;
+        private Task _symbolsRequest = Task.CompletedTask;
 
         /// <summary>
         /// ctor
@@ -51,8 +53,8 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
             if (_requestSymbols == null || symbolName == null)
                 return null;
 
-            await _requestSymbolsLock.WaitAsync().ConfigureAwait(false);
-            try
+            TimeSpan waitTime;
+            lock (_requestSymbolsLock)
             {
                 if (_requestedSymbols.TryGetValue(symbolName, out var symbol))
                     return symbol;
@@ -61,26 +63,57 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
                 if (!_unlistedSymbols.TryGetValue(symbolName, out var requestCount))
                     _unlistedSymbols[symbolName] = 0;
 
-                var requestInterval = TimeSpan.FromMinutes(Math.Min(Math.Pow(2, requestCount), 10));
-                if (_lastSymbolsRequest != null && DateTime.UtcNow - _lastSymbolsRequest < requestInterval)
-                    return null;
-
-                _lastSymbolsRequest = DateTime.UtcNow;
-                _logger.LogDebug("Requesting symbols to resolve unknown symbol {Symbol}", symbolName);
-                var symbols = await _requestSymbols(ct).ConfigureAwait(false);
-                if (symbols == null)
-                    return null;
-
-                var requestedSymbols = new Dictionary<string, SharedSymbol>();
-                foreach (var item in symbols)
+                if (_symbolsRequest.IsCompleted)
                 {
-                    // Same as ExchangeSymbolCache, which doesn't change the casing of the assets
-                    requestedSymbols[item.Name] = new SharedSymbol(item.TradingMode, item.BaseAsset, item.QuoteAsset, item.Name)
-                    {
-                        DeliverTime = (item as SharedFuturesSymbol)?.DeliveryTime
-                    };
+                    var requestInterval = TimeSpan.FromMinutes(Math.Min(Math.Pow(2, requestCount), 10));
+                    if (_lastSymbolsRequest != null && DateTime.UtcNow - _lastSymbolsRequest < requestInterval)
+                        return null;
+
+                    _lastSymbolsRequest = DateTime.UtcNow;
+                    _logger.LogDebug("Requesting symbols to resolve unknown symbol {Symbol}", symbolName);
+                    _symbolsRequest = Task.Run(() => UpdateRequestedSymbolsAsync(ct));
                 }
 
+                waitTime = _lastSymbolsRequest!.Value + _maxRequestWaitTime - DateTime.UtcNow;
+            }
+
+            // The request can be waiting for a rate limit, which shouldn't hold up the updates of other symbols
+            if (waitTime > TimeSpan.Zero)
+                await Task.WhenAny(_symbolsRequest, Task.Delay(waitTime, ct)).ConfigureAwait(false);
+
+            lock (_requestSymbolsLock)
+                return _requestedSymbols.TryGetValue(symbolName, out var symbol) ? symbol : null;
+        }
+
+        private async Task UpdateRequestedSymbolsAsync(CancellationToken ct)
+        {
+            SharedSpotSymbol[]? symbols;
+            try
+            {
+                symbols = await _requestSymbols!(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                if (!ct.IsCancellationRequested)
+                    _logger.LogWarning(ex, "Requesting symbols failed");
+                return;
+            }
+
+            if (symbols == null)
+                return;
+
+            var requestedSymbols = new Dictionary<string, SharedSymbol>();
+            foreach (var item in symbols)
+            {
+                // Same as ExchangeSymbolCache, which doesn't change the casing of the assets
+                requestedSymbols[item.Name] = new SharedSymbol(item.TradingMode, item.BaseAsset, item.QuoteAsset, item.Name)
+                {
+                    DeliverTime = (item as SharedFuturesSymbol)?.DeliveryTime
+                };
+            }
+
+            lock (_requestSymbolsLock)
+            {
                 _requestedSymbols = requestedSymbols;
                 foreach (var name in _unlistedSymbols.Keys.ToList())
                 {
@@ -89,12 +122,6 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
                     else
                         _unlistedSymbols[name]++;
                 }
-
-                return _requestedSymbols.TryGetValue(symbolName, out symbol) ? symbol : null;
-            }
-            finally
-            {
-                _requestSymbolsLock.Release();
             }
         }
 
