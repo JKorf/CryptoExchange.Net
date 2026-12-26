@@ -18,30 +18,23 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
         private readonly List<SharedSymbol> _trackedSymbols;
         private readonly bool _onlyTrackProvidedSymbols;
         private readonly object _symbolLock = new object();
-        private readonly Func<CancellationToken, Task<SharedSpotSymbol[]?>>? _requestSymbols;
         private readonly object _requestSymbolsLock = new object();
         private readonly TimeSpan _maxRequestWaitTime = TimeSpan.FromSeconds(5);
-        private readonly Dictionary<string, int> _unlistedSymbols = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> _symbolNotReturnedTimes = new Dictionary<string, int>();
         private Dictionary<string, SharedSymbol> _requestedSymbols = new Dictionary<string, SharedSymbol>();
         private DateTime? _lastSymbolsRequest;
-        private Task _symbolsRequest = Task.CompletedTask;
+        private Task _requestSymbolsTask = Task.CompletedTask;
+
+        internal Func<CancellationToken, Task<SharedSpotSymbol[]?>>? RequestSymbols { get; set; }
 
         /// <summary>
         /// ctor
         /// </summary>
-        public UserDataSymbolTracker(ILogger logger, UserDataTrackerConfig config) : this(logger, config, null)
-        {
-        }
-
-        /// <summary>
-        /// ctor
-        /// </summary>
-        public UserDataSymbolTracker(ILogger logger, UserDataTrackerConfig config, Func<CancellationToken, Task<SharedSpotSymbol[]?>>? requestSymbols)
+        public UserDataSymbolTracker(ILogger logger, UserDataTrackerConfig config)
         {
             _logger = logger;
             _trackedSymbols = config.TrackedSymbols?.ToList() ?? [];
             _onlyTrackProvidedSymbols = config.OnlyTrackProvidedSymbols;
-            _requestSymbols = requestSymbols;
         }
 
         /// <summary>
@@ -50,7 +43,7 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
         /// </summary>
         internal async Task<SharedSymbol?> GetSymbolAsync(string? symbolName, CancellationToken ct)
         {
-            if (_requestSymbols == null || symbolName == null)
+            if (RequestSymbols == null || symbolName == null)
                 return null;
 
             TimeSpan waitTime;
@@ -60,18 +53,18 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
                     return symbol;
 
                 // Some names are never listed, so each request without the name doubles the time until the next one
-                if (!_unlistedSymbols.TryGetValue(symbolName, out var requestCount))
-                    _unlistedSymbols[symbolName] = 0;
+                if (!_symbolNotReturnedTimes.TryGetValue(symbolName, out var notReturnedTimes))
+                    _symbolNotReturnedTimes[symbolName] = 0;
 
-                if (_symbolsRequest.IsCompleted)
+                if (_requestSymbolsTask.IsCompleted)
                 {
-                    var requestInterval = TimeSpan.FromMinutes(Math.Min(Math.Pow(2, requestCount), 10));
+                    var requestInterval = TimeSpan.FromMinutes(Math.Min(Math.Pow(2, notReturnedTimes), 10));
                     if (_lastSymbolsRequest != null && DateTime.UtcNow - _lastSymbolsRequest < requestInterval)
                         return null;
 
                     _lastSymbolsRequest = DateTime.UtcNow;
                     _logger.LogDebug("Requesting symbols to resolve unknown symbol {Symbol}", symbolName);
-                    _symbolsRequest = Task.Run(() => UpdateRequestedSymbolsAsync(ct));
+                    _requestSymbolsTask = Task.Run(() => UpdateRequestedSymbolsAsync(ct));
                 }
 
                 waitTime = _lastSymbolsRequest!.Value + _maxRequestWaitTime - DateTime.UtcNow;
@@ -79,7 +72,7 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
 
             // The request can be waiting for a rate limit, which shouldn't hold up the updates of other symbols
             if (waitTime > TimeSpan.Zero)
-                await Task.WhenAny(_symbolsRequest, Task.Delay(waitTime, ct)).ConfigureAwait(false);
+                await Task.WhenAny(_requestSymbolsTask, Task.Delay(waitTime, ct)).ConfigureAwait(false);
 
             lock (_requestSymbolsLock)
                 return _requestedSymbols.TryGetValue(symbolName, out var symbol) ? symbol : null;
@@ -90,7 +83,7 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
             SharedSpotSymbol[]? symbols;
             try
             {
-                symbols = await _requestSymbols!(ct).ConfigureAwait(false);
+                symbols = await RequestSymbols!(ct).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -102,10 +95,11 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
             if (symbols == null)
                 return;
 
+            // ExchangeSymbolCache isn't updated again within 60 minutes, so keep the new symbols here
             var requestedSymbols = new Dictionary<string, SharedSymbol>();
             foreach (var item in symbols)
             {
-                // Same as ExchangeSymbolCache, which doesn't change the casing of the assets
+                // Not item.SharedSymbol, which changes the assets to upper case
                 requestedSymbols[item.Name] = new SharedSymbol(item.TradingMode, item.BaseAsset, item.QuoteAsset, item.Name)
                 {
                     DeliverTime = (item as SharedFuturesSymbol)?.DeliveryTime
@@ -115,12 +109,12 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
             lock (_requestSymbolsLock)
             {
                 _requestedSymbols = requestedSymbols;
-                foreach (var name in _unlistedSymbols.Keys.ToList())
+                foreach (var name in _symbolNotReturnedTimes.Keys.ToList())
                 {
                     if (requestedSymbols.ContainsKey(name))
-                        _unlistedSymbols.Remove(name);
+                        _symbolNotReturnedTimes.Remove(name);
                     else
-                        _unlistedSymbols[name]++;
+                        _symbolNotReturnedTimes[name] += 1;
                 }
             }
         }

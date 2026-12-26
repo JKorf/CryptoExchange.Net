@@ -72,7 +72,8 @@ namespace CryptoExchange.Net.Trackers.UserData
         {
             _logger = logger;
 
-            SymbolTracker = new UserDataSymbolTracker(logger, config, RequestSymbolsAsync);
+            SymbolTracker = new UserDataSymbolTracker(logger, config);
+            SymbolTracker.RequestSymbols = RequestSymbolsAsync;
             Exchange = exchange;
             UserIdentifier = userIdentifier;
         }
