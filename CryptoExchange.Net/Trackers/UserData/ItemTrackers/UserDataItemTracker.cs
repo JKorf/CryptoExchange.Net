@@ -195,6 +195,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                 delay = _pollIntervalDisconnected;
 
             // Data older than the retention time was removed and would be raised as new again
+            // Add a minute since the data gets older while it's requested
             var dataAge = now - (_lastDataTimeBeforeDisconnect ?? _lastPollTime ?? _startTime ?? now);
             if (dataAge + delay + TimeSpan.FromMinutes(1) > _retentionTime)
                 return null;

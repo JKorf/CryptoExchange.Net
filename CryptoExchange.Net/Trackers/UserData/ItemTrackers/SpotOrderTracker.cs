@@ -231,7 +231,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         {
             var anyError = false;
             List<SharedSpotOrder> openOrders = new List<SharedSpotOrder>();
-            List<SharedSpotOrder> unknownOrders = new List<SharedSpotOrder>();
+            List<SharedSpotOrder> openOrdersWithoutResponse = new List<SharedSpotOrder>();
 
             if (!_requiresSymbolParameterOpenOrders)
             {
@@ -245,7 +245,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                         return anyError;
 
                     // Without a response the orders can still be open
-                    unknownOrders.AddRange(Values.Where(x => x.Status == SharedOrderStatus.Open));
+                    openOrdersWithoutResponse.AddRange(Values.Where(x => x.Status == SharedOrderStatus.Open));
                 }
                 else
                 {
@@ -274,7 +274,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                             break;
 
                         // Without a response the orders can still be open
-                        unknownOrders.AddRange(Values.Where(x => x.Status == SharedOrderStatus.Open && x.SharedSymbol!.BaseAsset == symbol.BaseAsset && x.SharedSymbol.QuoteAsset == symbol.QuoteAsset));
+                        openOrdersWithoutResponse.AddRange(Values.Where(x => x.Status == SharedOrderStatus.Open && x.SharedSymbol!.BaseAsset == symbol.BaseAsset && x.SharedSymbol.QuoteAsset == symbol.QuoteAsset));
                     }
                     else
                     {
@@ -305,7 +305,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
             }
 
             // Don't set an order to canceled in a poll where its request failed
-            openOrderKeys.UnionWith(unknownOrders.Select(GetKey));
+            openOrderKeys.UnionWith(openOrdersWithoutResponse.Select(GetKey));
 
             var updatedPollTime = DateTime.UtcNow;
             foreach (var symbol in _symbolTracker.GetTrackedSymbols())
