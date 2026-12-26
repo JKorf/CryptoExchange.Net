@@ -524,22 +524,20 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         {
             _logger.LogDebug("{DataType} stream status changed: {NewState}", DataType, newState);
 
-            // A failed resubscribe also changes to pending, but there we've already been disconnected for a while
-            if (Connected && (newState == SubscriptionStatus.Pending || newState == SubscriptionStatus.Subscribing))
+            if (newState == SubscriptionStatus.Pending)
             {
                 // Record last data receive time since we need to request data from that timestamp on when polling
                 // Only set to new value if it isn't already set since if we disconnect/reconnect a couple of times without
                 // managing to do a poll we don't want to override the time since we still need to request that earlier data
-                // When changing to subscribing the connection is already a new one, so its last receive time is too late
 
-                if (newState == SubscriptionStatus.Pending && _lastDataTimeBeforeDisconnect == null)
-                    _lastDataTimeBeforeDisconnect = _subscription!.LastReceiveTime;
+                if (_lastDataTimeBeforeDisconnect == null)
+                {
+                    // After a failed resubscribe the last receive time is from the new connection, so continue from the last poll
+                    _lastDataTimeBeforeDisconnect = Connected ? _subscription!.LastReceiveTime : _lastPollTime;
 
-                // The poll interval depends on this, so change it before triggering
-                Connected = false;
-
-                // When changing to pending (disconnected) trigger polling to start checking
-                _pollWaitEvent.Set();
+                    // When changing to pending (disconnected) trigger polling to start checking
+                    _pollWaitEvent.Set();
+                }
             }
 
             Connected = newState == SubscriptionStatus.Subscribed;
