@@ -20,6 +20,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         private readonly ISubscribeUserTradesSocket? _socketClient;
         private readonly ExchangeParameters? _exchangeParameters;
         private readonly TimeSpan _pollOverlapPeriod = TimeSpan.FromSeconds(3);
+        private Dictionary<SharedSymbol, (DateTime StartTime, DateTime EndTime)> _missedPeriods = new Dictionary<SharedSymbol, (DateTime StartTime, DateTime EndTime)>();
 
         internal Func<string[]>? GetTrackedOrderIds { get; set; }
 
@@ -74,28 +75,41 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         protected override async Task<bool> DoPollAsync()
         {
             var anyError = false;
+            var missedPeriods = new Dictionary<SharedSymbol, (DateTime StartTime, DateTime EndTime)>();
             var fromTimeTrades = GetTradesRequestStartTime();
             var updatedPollTime = DateTime.UtcNow;
             foreach (var symbol in _symbolTracker.GetTrackedSymbols())
             {
-                var tradesResult = await _restClient.GetFuturesUserTradeHistoryAsync(new GetUserTradesRequest(symbol, startTime: fromTimeTrades, exchangeParameters: _exchangeParameters)).ConfigureAwait(false);
-                if (!tradesResult.Success)
+                var hasMissedPeriod = _missedPeriods.TryGetValue(symbol, out var missedPeriod) && CanStillRequest(missedPeriod.StartTime);
+                var error = await RequestTradesAsync(symbol, fromTimeTrades, null).ConfigureAwait(false);
+                if (error != null)
                 {
                     anyError = true;
 
-                    _initialPollingError ??= tradesResult.Error;
+                    _initialPollingError ??= error;
                     if (!_firstPollDone)
                         break;
+
+                    // The last poll time moves on when another symbol succeeds, so remember what to request again
+                    missedPeriods[symbol] = (hasMissedPeriod ? missedPeriod.StartTime : fromTimeTrades, updatedPollTime);
+                    continue;
                 }
-                else
+
+                _lastDataTimeBeforeDisconnect = null;
+                _lastPollTime = updatedPollTime;
+
+                if (hasMissedPeriod && missedPeriod.StartTime < fromTimeTrades)
                 {
-                    // Filter trades to only include where timestamp is after the start time OR it's part of an order we're tracking
-                    var relevantTrades = tradesResult.Data.Where(x => x.Timestamp >= _startTime || (GetTrackedOrderIds?.Invoke() ?? []).Any(o => o == x.OrderId)).ToArray();
-                    if (relevantTrades.Length > 0)
-                        await HandleUpdateAsync(UpdateSource.Poll, tradesResult.Data).ConfigureAwait(false);
+                    error = await RequestTradesAsync(symbol, missedPeriod.StartTime, missedPeriod.EndTime).ConfigureAwait(false);
+                    if (error != null)
+                    {
+                        anyError = true;
+                        missedPeriods[symbol] = missedPeriod;
+                    }
                 }
             }
 
+            _missedPeriods = missedPeriods;
             if (!anyError)
             {
                 _lastDataTimeBeforeDisconnect = null;
@@ -105,7 +119,29 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
             return anyError;
         }
 
-        private DateTime? GetTradesRequestStartTime()
+        private async Task<Error?> RequestTradesAsync(SharedSymbol symbol, DateTime startTime, DateTime? endTime)
+        {
+            var tradesResult = await _restClient.GetFuturesUserTradeHistoryAsync(new GetUserTradesRequest(symbol, startTime: startTime, endTime: endTime, exchangeParameters: _exchangeParameters)).ConfigureAwait(false);
+            if (!tradesResult.Success)
+                return tradesResult.Error;
+
+            // Filter trades to only include where timestamp is after the start time OR it's part of an order we're tracking
+            var relevantTrades = tradesResult.Data.Where(x => x.Timestamp >= _startTime || (GetTrackedOrderIds?.Invoke() ?? []).Any(o => o == x.OrderId)).ToArray();
+            if (relevantTrades.Length > 0)
+                await HandleUpdateAsync(UpdateSource.Poll, tradesResult.Data).ConfigureAwait(false);
+
+            return null;
+        }
+
+        private bool CanStillRequest(DateTime startTime)
+        {
+            // Trades older than the retention time were removed and would be raised as new again
+            var age = DateTime.UtcNow.AddMinutes(1) - startTime;
+            var maxAge = _restClient.GetFuturesUserTradeHistoryOptions.MaxAge;
+            return age < _retentionTime && (maxAge == null || age < maxAge);
+        }
+
+        private DateTime GetTradesRequestStartTime()
         {
             // Determine the timestamp from which we need to request trades from
             // Use the timestamp we last know the correct state of the data
