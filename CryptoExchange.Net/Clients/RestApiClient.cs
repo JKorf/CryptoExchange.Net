@@ -789,7 +789,8 @@ namespace CryptoExchange.Net.Clients
                 if (retryTime == null)
                     return false;
 
-                if (retryTime.Value - DateTime.UtcNow < TimeSpan.FromSeconds(60))
+                var retryDelay = retryTime.Value - DateTime.UtcNow;
+                if (retryDelay > TimeSpan.Zero && retryDelay < TimeSpan.FromSeconds(60))
                 {
                     _logger.RestApiRateLimitRetry(callResult.RequestId!.Value, retryTime.Value);
                     return true;
