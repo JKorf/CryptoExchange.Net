@@ -1,7 +1,8 @@
+using CryptoExchange.Net.Objects;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Text;
 
 namespace CryptoExchange.Net.SharedApis
@@ -17,6 +18,9 @@ namespace CryptoExchange.Net.SharedApis
             where TRequest : SharedRequest
             where TCapability : ISharedApiCapability
     {
+        // Some paginated capabilities, such as funding info, have no request limit.
+        private static readonly PropertyInfo? _limitProperty = typeof(TRequest).GetProperty("Limit");
+
         /// <summary>
         /// Whether ascending data retrieval and pagination is available
         /// </summary>
@@ -32,7 +36,7 @@ namespace CryptoExchange.Net.SharedApis
         public bool TimePeriodFilterSupport { get; }
 
         /// <summary>
-        /// Max amount of results that can be requested
+        /// Maximum page size. An explicit limit must be between 1 and this value, inclusive.
         /// </summary>
         public int MaxLimit { get; set; }
 
@@ -59,6 +63,19 @@ namespace CryptoExchange.Net.SharedApis
             SupportsDescending = supportsDescending;
             TimePeriodFilterSupport = timePeriodSupport;
             MaxLimit = maxLimit;
+        }
+
+        /// <inheritdoc />
+        public override Error? ValidateRequest(TRequest request, TCapability client)
+        {
+            var error = base.ValidateRequest(request, client);
+            if (error != null)
+                return error;
+
+            if (_limitProperty?.GetValue(request) is int limit && (limit < 1 || limit > MaxLimit))
+                return ArgumentError.Invalid(_limitProperty.Name, $"Limit must be between 1 and {MaxLimit}");
+
+            return null;
         }
 
         /// <inheritdoc />

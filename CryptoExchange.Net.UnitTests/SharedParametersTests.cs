@@ -1,5 +1,6 @@
 ﻿using Moq;
 using NUnit.Framework;
+using CryptoExchange.Net.Objects;
 using CryptoExchange.Net.SharedApis;
 using System;
 using System.Collections.Generic;
@@ -12,6 +13,57 @@ namespace CryptoExchange.Net.UnitTests
     [TestFixture]
     internal class SharedParametersTests
     {
+        [TestCase(null)]
+        [TestCase(1)]
+        [TestCase(1000)]
+        public void PaginatedRequestAcceptsOmittedLimitAndInclusiveBounds(int? limit)
+        {
+            var options = new GetLedgerOptions("A", true, true, true, 1000);
+            var client = Mock.Of<IGetLedgerRest>(x => x.Authenticated);
+
+            Assert.That(options.ValidateRequest(new GetLedgerRequest(limit: limit), client), Is.Null);
+        }
+
+        [TestCase(-1)]
+        [TestCase(0)]
+        [TestCase(1001)]
+        public void PaginatedRequestRejectsOutOfRangeLimit(int limit)
+        {
+            var options = new GetLedgerOptions("A", true, true, true, 1000);
+            var client = Mock.Of<IGetLedgerRest>(x => x.Authenticated);
+
+            var error = options.ValidateRequest(new GetLedgerRequest(limit: limit), client);
+
+            Assert.That(error, Is.TypeOf<ArgumentError>());
+            Assert.That(error!.Message, Does.Contain(nameof(GetLedgerRequest.Limit)));
+        }
+
+        [Test]
+        public void KlinesRespectBothPageSizeAndTotalDataLimits()
+        {
+            var options = new GetKlinesOptions("A", true, true, true, 50, false);
+            options.InitializeSupportedTradingModes([TradingMode.Spot]);
+            var client = Mock.Of<IGetKlinesRest>();
+            var symbol = new SharedSymbol(TradingMode.Spot, "ETH", "USDT");
+            var request = new GetKlinesRequest(symbol, SharedKlineInterval.OneMinute, limit: 51);
+
+            Assert.That(options.ValidateRequest(request, client), Is.TypeOf<ArgumentError>());
+            options.MaxLimit = 100;
+            Assert.That(options.ValidateRequest(request, client), Is.Null);
+            options.MaxTotalDataPoints = 50;
+            Assert.That(options.ValidateRequest(request, client), Is.TypeOf<ArgumentError>());
+        }
+
+        [Test]
+        public void PaginatedOptionsAllowRequestsWithoutALimitProperty()
+        {
+            var options = new GetFundingInfoOptions("A", false, false, false, 1, false);
+            options.InitializeSupportedTradingModes([TradingMode.PerpetualLinear]);
+            var request = new GetFundingInfoRequest(new SharedSymbol(TradingMode.PerpetualLinear, "ETH", "USDT"));
+
+            Assert.That(options.ValidateRequest(request, Mock.Of<IGetFundingInfoRest>()), Is.Null);
+        }
+
         [Test]
         public void OverridesOnlyReplaceAffectedRules()
         {
