@@ -25,7 +25,7 @@ namespace CryptoExchange.Net.SharedApis
         /// <summary>
         /// Side of the position
         /// </summary>
-        public SharedPositionSide PositionSide { get; set; }
+        public SharedPositionSide? PositionSide { get; set; }
         /// <summary>
         /// Whether the position is one way mode
         /// </summary>
