@@ -80,6 +80,8 @@ namespace CryptoExchange.Net.Trackers.UserData
                               accountType == SharedAccountType.DeliveryInverseFutures ? TradingMode.DeliveryInverse :
                               TradingMode.PerpetualLinear;
 
+            SymbolTracker.RequestSymbols = async ct => (await symbolRestClient.GetFuturesSymbolsAsync(new GetSymbolsRequest(_tradingMode, exchangeParameters: exchangeParameters), ct).ConfigureAwait(false)).Data;
+
             var trackers = new List<UserDataItemTracker>();
 
             var balanceTracker = new BalanceTracker(logger, SymbolTracker, balanceRestClient, balanceSocketClient, accountType ?? SharedAccountType.PerpetualLinearFutures, config.BalancesConfig, exchangeParameters);
@@ -118,20 +120,6 @@ namespace CryptoExchange.Net.Trackers.UserData
             }
 
             return CallResult.Ok();
-        }
-
-        /// <inheritdoc />
-        protected override async Task<SharedSpotSymbol[]?> RequestSymbolsAsync(CancellationToken ct)
-        {
-            var symbolResult = await _symbolClient.GetFuturesSymbolsAsync(new GetSymbolsRequest(_tradingMode, exchangeParameters: _exchangeParameters), ct).ConfigureAwait(false);
-            if (!symbolResult.Success)
-            {
-                if (!ct.IsCancellationRequested)
-                    _logger.LogWarning("UserFuturesDataTracker symbols request failed: {Error}", symbolResult.Error);
-                return null;
-            }
-
-            return symbolResult.Data;
         }
 
         /// <summary>

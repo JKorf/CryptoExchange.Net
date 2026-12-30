@@ -117,7 +117,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
             {
                 if (item is SharedSymbolModel symbolModel)
                 {
-                    symbolModel.SharedSymbol ??= await _symbolTracker.GetSymbolAsync(symbolModel.Symbol, _cts?.Token ?? default).ConfigureAwait(false);
+                    symbolModel.SharedSymbol ??= await _symbolTracker.GetSymbolAsync(symbolModel.Symbol).ConfigureAwait(false);
                     if (symbolModel.SharedSymbol == null)
                     {
                         toRemove ??= new List<SharedPosition>();

@@ -18,12 +18,10 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
         private readonly List<SharedSymbol> _trackedSymbols;
         private readonly bool _onlyTrackProvidedSymbols;
         private readonly object _symbolLock = new object();
-        private readonly object _requestSymbolsLock = new object();
-        private readonly TimeSpan _maxRequestWaitTime = TimeSpan.FromSeconds(5);
-        private readonly Dictionary<string, int> _symbolNotReturnedTimes = new Dictionary<string, int>();
-        private Dictionary<string, SharedSymbol> _requestedSymbols = new Dictionary<string, SharedSymbol>();
-        private DateTime? _lastSymbolsRequest;
-        private Task _requestSymbolsTask = Task.CompletedTask;
+        private readonly SemaphoreSlim _requestSemaphore = new SemaphoreSlim(1, 1);
+        private readonly Dictionary<string, SharedSymbol> _requestedSymbols = new Dictionary<string, SharedSymbol>();
+        private readonly HashSet<string> _notListedSymbols = new HashSet<string>();
+        private DateTime _lastSymbolsRequest;
 
         internal Func<CancellationToken, Task<SharedSpotSymbol[]?>>? RequestSymbols { get; set; }
 
@@ -38,84 +36,54 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
         }
 
         /// <summary>
-        /// Get the SharedSymbol for a symbol name which wasn't known when the update was parsed, for example a symbol listed after the tracker started.
-        /// The symbols are requested again at most once per minute, and less often for a name that still isn't listed.
+        /// Get the SharedSymbol for a symbol name which wasn't in the symbol list when the tracker started
         /// </summary>
-        internal async Task<SharedSymbol?> GetSymbolAsync(string? symbolName, CancellationToken ct)
+        internal async Task<SharedSymbol?> GetSymbolAsync(string? symbolName)
         {
-            if (RequestSymbols == null || symbolName == null)
+            if (symbolName == null || RequestSymbols == null)
                 return null;
 
-            TimeSpan waitTime;
-            lock (_requestSymbolsLock)
+            await _requestSemaphore.WaitAsync().ConfigureAwait(false);
+            try
             {
                 if (_requestedSymbols.TryGetValue(symbolName, out var symbol))
                     return symbol;
 
-                // Some names are never listed, so each request without the name doubles the time until the next one
-                if (!_symbolNotReturnedTimes.TryGetValue(symbolName, out var notReturnedTimes))
-                    _symbolNotReturnedTimes[symbolName] = 0;
+                // Some names are never in the symbol list, so request it less often for those
+                var requestInterval = TimeSpan.FromMinutes(_notListedSymbols.Contains(symbolName) ? 10 : 1);
+                if (DateTime.UtcNow - _lastSymbolsRequest < requestInterval)
+                    return null;
 
-                if (_requestSymbolsTask.IsCompleted)
+                _lastSymbolsRequest = DateTime.UtcNow;
+
+                // Updates for other symbols are waiting for this, so don't wait for a rate limit
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                var symbols = await RequestSymbols(cts.Token).ConfigureAwait(false);
+                if (symbols == null)
+                    return null;
+
+                foreach (var item in symbols)
                 {
-                    var requestInterval = TimeSpan.FromMinutes(Math.Min(Math.Pow(2, notReturnedTimes), 10));
-                    if (_lastSymbolsRequest != null && DateTime.UtcNow - _lastSymbolsRequest < requestInterval)
-                        return null;
-
-                    _lastSymbolsRequest = DateTime.UtcNow;
-                    _logger.LogDebug("Requesting symbols to resolve unknown symbol {Symbol}", symbolName);
-                    _requestSymbolsTask = Task.Run(() => UpdateRequestedSymbolsAsync(ct));
+                    _requestedSymbols[item.Name] = new SharedSymbol(item.TradingMode, item.BaseAsset, item.QuoteAsset, item.Name)
+                    {
+                        DeliverTime = (item as SharedFuturesSymbol)?.DeliveryTime
+                    };
                 }
 
-                waitTime = _lastSymbolsRequest!.Value + _maxRequestWaitTime - DateTime.UtcNow;
-            }
+                if (_requestedSymbols.TryGetValue(symbolName, out symbol))
+                    return symbol;
 
-            // The request can be waiting for a rate limit, which shouldn't hold up the updates of other symbols
-            if (waitTime > TimeSpan.Zero)
-                await Task.WhenAny(_requestSymbolsTask, Task.Delay(waitTime, ct)).ConfigureAwait(false);
-
-            lock (_requestSymbolsLock)
-                return _requestedSymbols.TryGetValue(symbolName, out var symbol) ? symbol : null;
-        }
-
-        private async Task UpdateRequestedSymbolsAsync(CancellationToken ct)
-        {
-            SharedSpotSymbol[]? symbols;
-            try
-            {
-                symbols = await RequestSymbols!(ct).ConfigureAwait(false);
+                _notListedSymbols.Add(symbolName);
+                return null;
             }
             catch (Exception ex)
             {
-                if (!ct.IsCancellationRequested)
-                    _logger.LogWarning(ex, "Requesting symbols failed");
-                return;
+                _logger.LogWarning(ex, "Failed to request symbols for {Symbol}", symbolName);
+                return null;
             }
-
-            if (symbols == null)
-                return;
-
-            // ExchangeSymbolCache isn't updated again within 60 minutes, so keep the new symbols here
-            var requestedSymbols = new Dictionary<string, SharedSymbol>();
-            foreach (var item in symbols)
+            finally
             {
-                // Not item.SharedSymbol, which changes the assets to upper case
-                requestedSymbols[item.Name] = new SharedSymbol(item.TradingMode, item.BaseAsset, item.QuoteAsset, item.Name)
-                {
-                    DeliverTime = (item as SharedFuturesSymbol)?.DeliveryTime
-                };
-            }
-
-            lock (_requestSymbolsLock)
-            {
-                _requestedSymbols = requestedSymbols;
-                foreach (var name in _symbolNotReturnedTimes.Keys.ToList())
-                {
-                    if (requestedSymbols.ContainsKey(name))
-                        _symbolNotReturnedTimes.Remove(name);
-                    else
-                        _symbolNotReturnedTimes[name] += 1;
-                }
+                _requestSemaphore.Release();
             }
         }
 

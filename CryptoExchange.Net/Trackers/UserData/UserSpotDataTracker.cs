@@ -53,6 +53,7 @@ namespace CryptoExchange.Net.Trackers.UserData
             // create trackers
             _symbolClient = symbolRestClient;
             _exchangeParameters = exchangeParameters;
+            SymbolTracker.RequestSymbols = async ct => (await symbolRestClient.GetSpotSymbolsAsync(new GetSymbolsRequest(exchangeParameters: exchangeParameters), ct).ConfigureAwait(false)).Data;
 
             var trackers = new List<UserDataItemTracker>();
 
@@ -91,20 +92,6 @@ namespace CryptoExchange.Net.Trackers.UserData
             }
 
             return CallResult.Ok();
-        }
-
-        /// <inheritdoc />
-        protected override async Task<SharedSpotSymbol[]?> RequestSymbolsAsync(CancellationToken ct)
-        {
-            var symbolResult = await _symbolClient.GetSpotSymbolsAsync(new GetSymbolsRequest(exchangeParameters: _exchangeParameters), ct).ConfigureAwait(false);
-            if (!symbolResult.Success)
-            {
-                if (!ct.IsCancellationRequested)
-                    _logger.LogWarning("UserSpotDataTracker symbols request failed: {Error}", symbolResult.Error);
-                return null;
-            }
-
-            return symbolResult.Data;
         }
 
         /// <summary>
