@@ -12,7 +12,7 @@ namespace CryptoExchange.Net.Trackers.UserData.Objects
         /// </summary>
         public TimeSpan PollIntervalConnected { get; set; } = TimeSpan.Zero;
         /// <summary>
-        /// Interval to poll data at while the websocket is disconnected.
+        /// Interval to poll data at while the websocket is disconnected. Also the time before a failed poll is tried again while connected when <see cref="PollIntervalConnected" /> is zero, which gets longer while it keeps failing.
         /// </summary>
         public TimeSpan PollIntervalDisconnected { get; set; } = TimeSpan.FromSeconds(30);
         /// <summary>

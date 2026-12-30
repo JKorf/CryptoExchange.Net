@@ -120,6 +120,29 @@ namespace CryptoExchange.Net.UnitTests.ClientTests
         }
 
         [TestCase]
+        public async Task RateLimitWithoutRetryAfter_Should_NotRetryUsingExpiredDeadline()
+        {
+            // Arrange: a previous request left its Retry-After deadline on the shared gate.
+            using var http = new HttpClient(new RateLimitedHandler());
+            using var client = new TestRestApiClient(null, http, new TestRestOptions());
+            var gate = new RateLimitGate("Test");
+            await gate.SetRetryAfterGuardAsync(DateTime.UtcNow.AddMinutes(-1), RateLimitItemType.Request);
+
+            // Act
+            var result = await client.GetResponseAsync<TestObject>(rateLimitGate: gate);
+
+            // Assert
+            Assert.That(client.TotalRequestsMade, Is.EqualTo(1), "An expired deadline must not trigger an immediate second request.");
+            Assert.That(result.Error, Is.InstanceOf<ServerRateLimitError>());
+        }
+
+        private sealed class RateLimitedHandler : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+                => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests));
+        }
+
+        [TestCase]
         public async Task ReceivingErrorAndNotParsingError_Should_ResultInFlatError()
         {
             // arrange

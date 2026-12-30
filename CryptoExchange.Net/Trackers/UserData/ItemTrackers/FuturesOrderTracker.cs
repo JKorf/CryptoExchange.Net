@@ -221,6 +221,7 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
         {
             var anyError = false;
             List<SharedFuturesOrder> openOrders = new List<SharedFuturesOrder>();
+            List<SharedFuturesOrder> openOrdersWithoutResponse = new List<SharedFuturesOrder>();
 
             if (!_requiresSymbolParameterOpenOrders)
             {
@@ -232,6 +233,9 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                     _initialPollingError ??= openOrdersResult.Error;
                     if (!_firstPollDone)
                         return anyError;
+
+                    // Without a response the orders can still be open
+                    openOrdersWithoutResponse.AddRange(Values.Where(x => x.Status == SharedOrderStatus.Open));
                 }
                 else
                 {
@@ -258,6 +262,9 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
                         _initialPollingError ??= openOrdersResult.Error;
                         if (!_firstPollDone)
                             break;
+
+                        // Without a response the orders can still be open
+                        openOrdersWithoutResponse.AddRange(Values.Where(x => x.Status == SharedOrderStatus.Open && x.SharedSymbol!.BaseAsset == symbol.BaseAsset && x.SharedSymbol.QuoteAsset == symbol.QuoteAsset));
                     }
                     else
                     {
@@ -286,6 +293,9 @@ namespace CryptoExchange.Net.Trackers.UserData.ItemTrackers
 
                 _openOrderNotReturnedTimes[key] += 1;
             }
+
+            // Don't set an order to canceled in a poll where its request failed
+            openOrderKeys.UnionWith(openOrdersWithoutResponse.Select(GetKey));
 
             var updatedPollTime = DateTime.UtcNow;
             foreach (var symbol in _symbolTracker.GetTrackedSymbols())
