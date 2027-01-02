@@ -12,7 +12,7 @@ namespace CryptoExchange.Net.SharedApis
         /// <summary>
         /// The side of the position
         /// </summary>
-        public SharedPositionSide PositionSide { get; set; }
+        public SharedPositionSide? PositionSide { get; set; }
         /// <summary>
         /// Average open price
         /// </summary>
@@ -57,7 +57,7 @@ namespace CryptoExchange.Net.SharedApis
         public SharedPositionHistory(
             SharedSymbol? sharedSymbol,
             string symbol,
-            SharedPositionSide side,
+            SharedPositionSide? side,
             decimal openPrice,
             decimal closePrice,
             SharedOrderQuantity quantity,
