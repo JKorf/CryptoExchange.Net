@@ -90,6 +90,7 @@ namespace CryptoExchange.Net.Trackers.UserData
                 return CallResult.Fail(symbolResult.Error);
             }
 
+            SymbolTracker.RequestSymbols = async token => (await _symbolClient.GetSpotSymbolsAsync(new GetSymbolsRequest(exchangeParameters: _exchangeParameters), token).ConfigureAwait(false)).Data;
             return CallResult.Ok();
         }
 
