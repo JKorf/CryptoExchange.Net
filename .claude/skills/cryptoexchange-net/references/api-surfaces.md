@@ -74,6 +74,7 @@ Client-order-id variants exist for edit, cancel, and get. Batch placement and ca
 | Get open | `IGetOpenFuturesOrdersRest` | `SharedCapabilities.Orders.Futures.GetOpenOrders.Rest` |
 | Get closed | `IGetClosedFuturesOrdersRest` | `SharedCapabilities.Orders.Futures.GetClosedOrders.Rest` |
 | Subscribe to updates | `ISubscribeFuturesOrdersSocket` | `SharedCapabilities.Orders.Futures.SubscribeOrders` |
+| Subscribe to trigger order updates | `ISubscribeFuturesTriggerOrdersSocket` | `SharedCapabilities.TriggerOrders.Futures.SubscribeOrders` |
 
 Specify `TradingMode.PerpetualLinear`, `PerpetualInverse`, or the appropriate delivery mode when multiple futures APIs can match.
 
@@ -90,7 +91,7 @@ Use the following capability families for common account workflows:
 | Deposits | `IGetDepositAddressesRest`, `IGetDepositHistoryRest` |
 | Withdrawals | `IWithdrawRest`, `IGetWithdrawalHistoryRest` |
 | Transfers | `ITransferRest`, `IGetTransferHistoryRest` |
-| Leverage | `IGetLeverageRest`, `ISetLeverageRest`, `IGetLeverageTiersRest` |
+| Leverage | `IGetLeverageRest`, `ISetLeverageRest`, `IGetLeverageTiersRest`, `ISubscribeLeverageSocket` |
 | Funding | `IGetFundingInfoRest`, `IGetFundingRateHistoryRest`, `IGetUserFundingHistoryRest` |
 | Mark/index data | `IGetMarkPriceRest`, `IGetIndexPriceRest` and their all-market/subscription variants |
 | Open interest | `IGetOpenInterestRest` |
