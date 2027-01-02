@@ -118,6 +118,18 @@ Various:
   * PlatformInfo now required support environment names in the constructor
 
 ## Release notes
+* Version 13.11.0 - 02 Jan 2027
+    Added CancellationToken overload to UpdateSubscription.CloseAsync
+    Updated Shared API Limit parameter validation
+    Updated Shared API SharedPosition.PositionSide and SharedPositionHistory properties to nullable as it's not always available
+    Fixed futures user trade tracker skipping trades of a symbol whose poll failed
+    Fixed user data trackers missing data after a failed resubscribe
+    Fixed user data trackers not retrying a failed poll while connected
+    Fixed Retry-After date being parsed as local time
+    Fixed rate limit gate releasing its semaphore twice when a waiting request is cancelled
+    Fixed immediate retries caused by expired Retry-After timestamps
+    Fixed Shared API GetFundingInfoOptions incorrectly marked as paginated request
+
 * Version 13.10.1 - 25 Dec 2026
     * Added mergeStep parameter to GetLevels method on (I)ClientOrderBook
     * Updated some AOT warning handling
