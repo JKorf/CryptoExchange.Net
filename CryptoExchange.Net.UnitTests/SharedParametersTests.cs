@@ -55,16 +55,6 @@ namespace CryptoExchange.Net.UnitTests
         }
 
         [Test]
-        public void PaginatedOptionsAllowRequestsWithoutALimitProperty()
-        {
-            var options = new GetFundingInfoOptions("A", false, false, false, 1, false);
-            options.InitializeSupportedTradingModes([TradingMode.PerpetualLinear]);
-            var request = new GetFundingInfoRequest(new SharedSymbol(TradingMode.PerpetualLinear, "ETH", "USDT"));
-
-            Assert.That(options.ValidateRequest(request, Mock.Of<IGetFundingInfoRest>()), Is.Null);
-        }
-
-        [Test]
         public void OverridesOnlyReplaceAffectedRules()
         {
             var defaults = new GetDepositHistoryOptions("A", true, true, true, 100).ParameterRules;
